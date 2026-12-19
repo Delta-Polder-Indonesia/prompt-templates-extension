@@ -1,233 +1,362 @@
 (() => {
-  if (window.__ptPanelInjected) return;
-  window.__ptPanelInjected = true;
+  const CONTROLLER_KEY = '__ptPanelController';
+  const existing = window[CONTROLLER_KEY];
+  if (existing && typeof existing.open === 'function') {
+    existing.open();
+    return;
+  }
 
   const STORAGE_KEY = 'pt_templates';
-
+  const MAX_TEMPLATES = 50;
   const DEFAULT_TEMPLATES = [
-    {
-      title: 'Review & Audit',
-      prompt: 'Bertindaklah sebagai senior software engineer. Review dan audit kode berikut secara menyeluruh. Fokus pada: bug/logika, keamanan, performa, dan best practice. Tulis temuan dalam daftar prioritas (Kritis / Sedang / Rendah) dan berikan saran perbaikan untuk tiap temuan.\n\nKode:\n```\n\n```'
-    },
-    {
-      title: 'Commit & Push',
-      prompt: 'Buatkan pesan commit Git yang baik mengikuti konvensi Conventional Commits untuk perubahan berikut. Berikan juga urutan perintah git add, git commit, dan git push yang siap dijalankan.\n\nPerubahan:\n```\n\n```'
-    },
-    {
-      title: 'Jelaskan Kode',
-      prompt: 'Jelaskan kode berikut dengan bahasa sederhana, baris per baris. Jelaskan juga fungsi keseluruhan, variabel penting, dan potensi masalahnya.\n\nKode:\n```\n\n```'
-    },
-    {
-      title: 'Buat Dokumentasi',
-      prompt: 'Buatkan dokumentasi README yang rapi untuk proyek berikut: deskripsi, fitur, cara instalasi, cara penggunaan, dan contoh. Gunakan format Markdown.\n\nDetail proyek:\n\n'
-    },
-    {
-      title: 'Debug Error',
-      prompt: 'Bantu saya memperbaiki error berikut. Jelaskan penyebabnya, lalu berikan solusi langkah demi langkah beserta kode perbaikannya.\n\nError:\n```\n\n```\n\nKode terkait:\n```\n\n```'
-    }
+    { title: 'Review & Audit', prompt: 'Bertindaklah sebagai senior software engineer. Review dan audit kode berikut secara menyeluruh. Fokus pada: bug/logika, keamanan, performa, dan best practice. Tulis temuan dalam daftar prioritas (Kritis / Sedang / Rendah) dan berikan saran perbaikan untuk tiap temuan.\n\nKode:\n\u0060\u0060\u0060\n\n\u0060\u0060\u0060' },
+    { title: 'Commit & Push', prompt: 'Buatkan pesan commit Git yang baik mengikuti konvensi Conventional Commits untuk perubahan berikut. Berikan juga urutan perintah git add, git commit, dan git push yang siap dijalankan.\n\nPerubahan:\n\u0060\u0060\u0060\n\n\u0060\u0060\u0060' },
+    { title: 'Jelaskan Kode', prompt: 'Jelaskan kode berikut dengan bahasa sederhana, baris per baris. Jelaskan juga fungsi keseluruhan, variabel penting, dan potensi masalahnya.\n\nKode:\n\u0060\u0060\u0060\n\n\u0060\u0060\u0060' },
+    { title: 'Buat Dokumentasi', prompt: 'Buatkan dokumentasi README yang rapi untuk proyek berikut: deskripsi, fitur, cara instalasi, cara penggunaan, dan contoh. Gunakan format Markdown.\n\nDetail proyek:\n\n' },
+    { title: 'Debug Error', prompt: 'Bantu saya memperbaiki error berikut. Jelaskan penyebabnya, lalu berikan solusi langkah demi langkah beserta kode perbaikannya.\n\nError:\n\u0060\u0060\u0060\n\n\u0060\u0060\u0060\n\nKode terkait:\n\u0060\u0060\u0060\n\n\u0060\u0060\u0060' }
   ];
 
   let templates = DEFAULT_TEMPLATES;
+  let toastTimer = null;
+  let drag = null;
+  let destroyed = false;
 
-  // ---------- Bangun panel (Shadow DOM agar tidak bentrok dengan CSS situs) ----------
   const host = document.createElement('div');
   host.id = 'pt-panel-host';
   (document.documentElement || document.body).appendChild(host);
   const shadow = host.attachShadow({ mode: 'open' });
-
   const style = document.createElement('style');
-  style.textContent = [
-    ':host { all: initial; }',
-    '.pt-panel { position: fixed; right: 16px; bottom: 16px; width: 310px; max-width: calc(100vw - 32px); z-index: 2147483647; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #1e2433; color: #eef1f8; border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.08); overflow: hidden; user-select: none; }',
-    '.pt-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: #262d42; cursor: move; }',
-    '.pt-title { font-size: 13.5px; font-weight: 700; }',
-    '.pt-actions { display: flex; gap: 6px; }',
-    '.pt-btn { width: 26px; height: 26px; border-radius: 8px; border: none; background: rgba(255,255,255,.08); color: #eef1f8; cursor: pointer; font-size: 15px; line-height: 1; }',
-    '.pt-btn:hover { background: rgba(255,255,255,.18); }',
-    '.pt-body { padding: 10px; }',
-    '.pt-panel.min .pt-body { display: none; }',
-    '.pt-list { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; }',
-    '.pt-item { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.07); border-radius: 12px; padding: 9px 10px; color: #eef1f8; cursor: pointer; font-family: inherit; }',
-    '.pt-item:hover { background: rgba(99,102,241,.25); border-color: rgba(99,102,241,.6); }',
-    '.pt-num { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; background: #6366f1; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; }',
-    '.pt-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }',
-    '.pt-item-title { font-size: 13px; font-weight: 600; }',
-    '.pt-item-preview { font-size: 11.5px; color: #aab3c8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
-    '.pt-hint { margin-top: 9px; font-size: 11px; color: #8b94ab; line-height: 1.5; }',
-    '.pt-fab { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; width: 52px; height: 52px; border-radius: 50%; border: none; background: #6366f1; color: #fff; font-size: 24px; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,.4); }',
-    '.pt-fab:hover { background: #4f52d8; }',
-    '.pt-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2147483647; background: #111827; color: #fff; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: 13px; padding: 10px 16px; border-radius: 999px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }'
-  ].join('\n');
+  style.textContent = `
+    :host { all: initial; }
+    .pt-panel { position: fixed; right: 16px; bottom: 16px; width: 310px; max-width: calc(100vw - 32px); max-height: min(470px, calc(100vh - 32px)); z-index: 2147483647; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #1e2433; color: #eef1f8; border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.32); border: 1px solid rgba(255,255,255,.08); overflow: hidden; user-select: none; }
+    .pt-header { display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:#262d42; cursor:move; touch-action:none; }
+    .pt-title { font-size:13.5px; font-weight:700; }
+    .pt-actions { display:flex; gap:6px; }
+    .pt-btn { width:26px; height:26px; border-radius:7px; border:0; background:rgba(255,255,255,.08); color:#eef1f8; cursor:pointer; font-size:15px; }
+    .pt-btn:focus-visible, .pt-item:focus-visible, .pt-fab:focus-visible { outline:2px solid #a5b4fc; outline-offset:2px; }
+    .pt-btn:hover { background:rgba(255,255,255,.18); }
+    .pt-body { padding:10px; }
+    .pt-panel.min .pt-body { display:none; }
+    .pt-list { display:flex; flex-direction:column; gap:6px; max-height:320px; overflow:auto; overscroll-behavior:contain; }
+    .pt-item { display:flex; gap:10px; align-items:flex-start; width:100%; text-align:left; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.07); border-radius:10px; padding:9px 10px; color:#eef1f8; cursor:pointer; font-family:inherit; }
+    .pt-item:hover { background:rgba(99,102,241,.2); }
+    .pt-num { flex:0 0 auto; width:24px; height:24px; border-radius:50%; background:#6366f1; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; }
+    .pt-item-text { flex:1; min-width:0; display:flex; flex-direction:column; }
+    .pt-item-title { font-size:13px; font-weight:600; }
+    .pt-item-preview { font-size:11.5px; color:#aab3c8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .pt-hint { margin-top:9px; font-size:11px; color:#aab3c8; line-height:1.5; }
+    .pt-fab { position:fixed; right:16px; bottom:16px; z-index:2147483647; width:48px; height:48px; border:0; border-radius:50%; background:#5558d9; color:#fff; font-size:22px; cursor:pointer; box-shadow:0 5px 18px rgba(0,0,0,.3); }
+    .pt-toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:2147483647; background:#111827; color:#fff; font:13px -apple-system,"Segoe UI",Roboto,Arial,sans-serif; padding:9px 14px; border-radius:999px; box-shadow:0 5px 18px rgba(0,0,0,.3); max-width:calc(100vw - 32px); }
+    @media (prefers-reduced-motion: reduce) { .pt-panel, .pt-fab, .pt-toast { scroll-behavior:auto; } }
+  `;
   shadow.appendChild(style);
 
-  const panel = document.createElement('div');
+  const panel = document.createElement('section');
   panel.className = 'pt-panel';
-  panel.innerHTML =
-    '<div class="pt-header">' +
-      '<span class="pt-title">📋 Template Prompt</span>' +
-      '<div class="pt-actions">' +
-        '<button class="pt-btn" id="ptMin" title="Sembunyikan">–</button>' +
-        '<button class="pt-btn" id="ptClose" title="Tutup">×</button>' +
-      '</div>' +
-    '</div>' +
-    '<div class="pt-body">' +
-      '<div class="pt-list"></div>' +
-      '<div class="pt-hint">Klik nomor untuk memasukkan prompt ke kolom chat • Alt+1 s/d Alt+9 • Seret judul untuk memindahkan panel</div>' +
-    '</div>';
+  panel.setAttribute('aria-label', 'Template Prompt');
+  panel.innerHTML = '<div class="pt-header"><span class="pt-title">Template Prompt</span><div class="pt-actions"><button class="pt-btn" id="ptMin" type="button" aria-label="Minimalkan panel">−</button><button class="pt-btn" id="ptClose" type="button" aria-label="Tutup panel">×</button></div></div><div class="pt-body"><div class="pt-list" role="list"></div><div class="pt-hint">Klik template untuk memasukkan prompt. Shortcut Alt+1 sampai Alt+9.</div></div>';
   shadow.appendChild(panel);
 
   const fab = document.createElement('button');
   fab.className = 'pt-fab';
-  fab.textContent = '📋';
-  fab.title = 'Tampilkan Template Prompt';
+  fab.type = 'button';
+  fab.textContent = 'P';
+  fab.setAttribute('aria-label', 'Tampilkan Template Prompt');
   fab.hidden = true;
   shadow.appendChild(fab);
 
   const toastEl = document.createElement('div');
   toastEl.className = 'pt-toast';
+  toastEl.setAttribute('role', 'status');
   toastEl.hidden = true;
   shadow.appendChild(toastEl);
 
   const listEl = panel.querySelector('.pt-list');
   const header = panel.querySelector('.pt-header');
 
-  // ---------- Render daftar template ----------
+  function normalizeStored(value) {
+    if (!Array.isArray(value) || value.length > MAX_TEMPLATES) return DEFAULT_TEMPLATES;
+    return value.every((item) =>
+      item && typeof item.title === 'string' && typeof item.prompt === 'string' &&
+      item.title.length <= 120 && item.prompt.length <= 20000
+    ) ? value : DEFAULT_TEMPLATES;
+  }
+
   function render() {
-    listEl.innerHTML = '';
-    templates.forEach((t, i) => {
-      const b = document.createElement('button');
-      b.className = 'pt-item';
-      b.innerHTML =
-        '<span class="pt-num">' + (i + 1) + '</span>' +
-        '<span class="pt-item-text">' +
-          '<span class="pt-item-title"></span>' +
-          '<span class="pt-item-preview"></span>' +
-        '</span>';
-      b.querySelector('.pt-item-title').textContent = t.title;
-      b.querySelector('.pt-item-preview').textContent = t.prompt;
-      b.addEventListener('click', () => insertPrompt(t.prompt));
-      listEl.appendChild(b);
+    listEl.replaceChildren();
+    templates.forEach((template, index) => {
+      const button = document.createElement('button');
+      button.className = 'pt-item';
+      button.type = 'button';
+      button.setAttribute('role', 'listitem');
+      button.dataset.index = String(index);
+      const number = document.createElement('span');
+      number.className = 'pt-num';
+      number.textContent = String(index + 1);
+      const textWrap = document.createElement('span');
+      textWrap.className = 'pt-item-text';
+      const title = document.createElement('span');
+      title.className = 'pt-item-title';
+      title.textContent = template.title;
+      const preview = document.createElement('span');
+      preview.className = 'pt-item-preview';
+      preview.textContent = template.prompt;
+      textWrap.append(title, preview);
+      button.append(number, textWrap);
+      button.setAttribute('aria-label', 'Masukkan template ' + (index + 1) + ': ' + template.title);
+      listEl.appendChild(button);
     });
     if (!templates.length) {
-      const p = document.createElement('div');
-      p.className = 'pt-hint';
-      p.textContent = 'Belum ada template. Klik ikon extension untuk menambah.';
-      listEl.appendChild(p);
+      const empty = document.createElement('p');
+      empty.className = 'pt-hint';
+      empty.textContent = 'Belum ada template. Tambahkan melalui menu ekstensi.';
+      listEl.appendChild(empty);
     }
   }
 
-  // ---------- Cari kolom chat & masukkan prompt ----------
+  function isVisible(el) {
+    if (!el || !el.isConnected || el.disabled || el.readOnly) return false;
+    if (el.closest('#pt-panel-host')) return false;
+    const style = getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
+    const rect = el.getBoundingClientRect();
+    return rect.width > 80 && rect.height > 16 && rect.bottom > 0 && rect.top < window.innerHeight;
+  }
+
+  function isEditable(el) {
+    return el && (el.isContentEditable || el.matches('textarea, input[type="text"], input:not([type])'));
+  }
+
   function findChatInput() {
+    const hostName = location.hostname;
+    const siteSelectors = [
+      ['chatgpt.com', '#prompt-textarea', 'textarea[data-testid*="prompt"]', '[contenteditable="true"][data-placeholder]'],
+      ['chat.openai.com', '#prompt-textarea', 'textarea[data-testid*="prompt"]', '[contenteditable="true"][data-placeholder]'],
+      ['claude.ai', '[contenteditable="true"][data-placeholder]', '[contenteditable="true"][data-testid]', 'textarea'],
+      ['gemini.google.com', 'rich-textarea [contenteditable="true"]', 'rich-textarea textarea', '[contenteditable="true"]'],
+      ['aistudio.google.com', 'textarea', '[contenteditable="true"]'],
+      ['chat.deepseek.com', 'textarea', '[contenteditable="true"]'],
+      ['www.deepseek.com', 'textarea', '[contenteditable="true"]'],
+      ['copilot.microsoft.com', '[contenteditable="true"]', 'textarea'],
+      ['grok.com', '[contenteditable="true"]', 'textarea'],
+      ['www.perplexity.ai', 'textarea', '[contenteditable="true"]'],
+      ['chat.mistral.ai', 'textarea', '[contenteditable="true"]'],
+      ['www.kimi.com', 'textarea', '[contenteditable="true"]']
+    ];
+    const config = siteSelectors.find(([domain]) => hostName === domain);
+    const selectors = config ? config.slice(1) : [];
+    selectors.push('textarea:not([disabled]):not([readonly])', '[contenteditable="true"]', '[role="textbox"][contenteditable="true"]');
+    const seen = new Set();
     const candidates = [];
-    document.querySelectorAll('textarea, [contenteditable="true"], input[type="text"]').forEach((el) => {
-      const cs = getComputedStyle(el);
-      if (cs.display === 'none' || cs.visibility === 'hidden') return;
-      const r = el.getBoundingClientRect();
-      if (r.width === 0 || r.height === 0) return;
-      // Skor: utamakan yang paling bawah di layar (biasanya composer chat)
-      candidates.push({ el, score: r.top + r.width / 10 });
-    });
+    for (const selector of selectors) {
+      for (const el of document.querySelectorAll(selector)) {
+        if (seen.has(el) || !isEditable(el) || !isVisible(el)) continue;
+        seen.add(el);
+        const label = [el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.getAttribute('data-placeholder'), el.getAttribute('data-testid')].join(' ').toLowerCase();
+        if (/search|cari|filter|comment|komentar/.test(label)) continue;
+        const rect = el.getBoundingClientRect();
+        const score = (document.activeElement === el ? 100000 : 0) + rect.bottom * 10 + Math.min(rect.width, 1200) / 20;
+        candidates.push({ el, score });
+      }
+    }
     candidates.sort((a, b) => b.score - a.score);
-    return candidates.length ? candidates[0].el : null;
+    return candidates[0]?.el || null;
+  }
+
+  function dispatchInput(el, data) {
+    let event;
+    try {
+      event = new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data });
+    } catch {
+      event = new Event('input', { bubbles: true, composed: true });
+    }
+    el.dispatchEvent(event);
+  }
+
+  function insertIntoTextControl(el, text) {
+    const start = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
+    const end = typeof el.selectionEnd === 'number' ? el.selectionEnd : start;
+    const value = el.value || '';
+    const insertion = (start > 0 && value[start - 1] !== '\n' ? '\n' : '') + text;
+    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')?.set;
+    if (setter) setter.call(el, value.slice(0, start) + insertion + value.slice(end));
+    else el.value = value.slice(0, start) + insertion + value.slice(end);
+    const caret = start + insertion.length;
+    try { el.setSelectionRange(caret, caret); } catch { /* input type may not support selection */ }
+    dispatchInput(el, insertion);
+    return el.value.includes(text);
+  }
+
+  function insertIntoContentEditable(el, text) {
+    const selection = window.getSelection();
+    let range;
+    if (selection && selection.rangeCount && el.contains(selection.anchorNode)) {
+      range = selection.getRangeAt(0).cloneRange();
+    } else {
+      range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+    }
+    el.focus();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+
+    let inserted = false;
+    try { inserted = document.execCommand('insertText', false, text); } catch { inserted = false; }
+    if (!inserted) {
+      const fallback = selection?.rangeCount ? selection.getRangeAt(0) : range;
+      fallback.deleteContents();
+      const node = document.createTextNode(text);
+      fallback.insertNode(node);
+      fallback.setStartAfter(node);
+      fallback.collapse(true);
+      selection?.removeAllRanges();
+      selection?.addRange(fallback);
+      dispatchInput(el, text);
+    }
+    return (el.textContent || '').includes(text);
   }
 
   function insertPrompt(text) {
+    if (destroyed || typeof text !== 'string' || !text) return;
     const el = findChatInput();
     if (!el) {
-      toast('Kolom chat tidak ditemukan di halaman ini.');
+      toast('Kolom chat tidak ditemukan.');
       return;
     }
     el.focus();
-
-    if (el.isContentEditable) {
-      const sel = window.getSelection();
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      range.collapse(false);
-      sel.removeAllRanges();
-      sel.addRange(range);
-      const ok = document.execCommand('insertText', false, text);
-      if (!ok) {
-        range.insertNode(document.createTextNode(text));
-        range.collapse(false);
-      }
-      el.dispatchEvent(new InputEvent('input', { bubbles: true, data: text }));
-    } else {
-      const proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
-      const setter = Object.getOwnPropertyDescriptor(proto, 'value') && Object.getOwnPropertyDescriptor(proto, 'value').set;
-      const current = el.value || '';
-      const sep = current && !current.endsWith('\n') ? '\n' : '';
-      if (setter) setter.call(el, current + sep + text);
-      else el.value = current + sep + text;
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-      try { el.selectionStart = el.selectionEnd = el.value.length; } catch (e) {}
+    const success = el.isContentEditable
+      ? insertIntoContentEditable(el, text)
+      : insertIntoTextControl(el, text);
+    if (!success) {
+      toast('Prompt belum dapat dipastikan masuk. Periksa kolom chat.');
+      return;
     }
-
-    if (el.animate) {
-      el.animate(
-        [{ boxShadow: '0 0 0 3px rgba(99,102,241,.9)' }, { boxShadow: '0 0 0 0 rgba(99,102,241,0)' }],
-        { duration: 900, easing: 'ease-out' }
-      );
-    }
-    toast('Prompt dimasukkan ke kolom chat ✓');
+    toast('Prompt dimasukkan. Periksa lalu kirim secara manual.');
   }
 
-  // ---------- Toast ----------
-  let toastTimer;
-  function toast(msg) {
-    toastEl.textContent = msg;
+  function toast(message) {
+    if (destroyed) return;
+    toastEl.textContent = message;
     toastEl.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toastEl.hidden = true; }, 2400);
+    if (toastTimer !== null) clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      toastEl.hidden = true;
+      toastTimer = null;
+    }, 2200);
   }
 
-  // ---------- Tombol panel ----------
-  panel.querySelector('#ptMin').addEventListener('click', () => panel.classList.toggle('min'));
-  panel.querySelector('#ptClose').addEventListener('click', () => { panel.hidden = true; fab.hidden = false; });
-  fab.addEventListener('click', () => { panel.hidden = false; fab.hidden = true; });
+  function openPanel() {
+    if (destroyed) return;
+    panel.hidden = false;
+    fab.hidden = true;
+    panel.classList.remove('min');
+  }
 
-  // ---------- Seret panel ----------
-  let drag = null;
-  header.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('.pt-btn')) return;
-    const r = panel.getBoundingClientRect();
-    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
-    header.setPointerCapture(e.pointerId);
-  });
-  header.addEventListener('pointermove', (e) => {
-    if (!drag) return;
+  function onListClick(event) {
+    const button = event.target.closest('button[data-index]');
+    if (!button || !listEl.contains(button)) return;
+    const template = templates[Number(button.dataset.index)];
+    if (template) insertPrompt(template.prompt);
+  }
+  function onMinimize() { panel.classList.toggle('min'); }
+  function onClose() { panel.hidden = true; fab.hidden = false; }
+  function onFab() { openPanel(); }
+
+  function onPointerDown(event) {
+    if (event.button !== 0 || event.target.closest('.pt-btn')) return;
+    const rect = panel.getBoundingClientRect();
+    drag = { pointerId: event.pointerId, dx: event.clientX - rect.left, dy: event.clientY - rect.top };
+    try { header.setPointerCapture(event.pointerId); } catch { drag = null; }
+  }
+  function onPointerMove(event) {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const maxLeft = Math.max(0, window.innerWidth - panel.offsetWidth);
+    const maxTop = Math.max(0, window.innerHeight - panel.offsetHeight);
+    const left = Math.min(maxLeft, Math.max(0, event.clientX - drag.dx));
+    const top = Math.min(maxTop, Math.max(0, event.clientY - drag.dy));
     panel.style.right = 'auto';
     panel.style.bottom = 'auto';
-    panel.style.left = (e.clientX - drag.dx) + 'px';
-    panel.style.top = (e.clientY - drag.dy) + 'px';
-  });
-  header.addEventListener('pointerup', () => { drag = null; });
+    panel.style.left = left + 'px';
+    panel.style.top = top + 'px';
+  }
+  function stopDrag(event) {
+    if (!drag || (event && event.pointerId !== drag.pointerId)) return;
+    drag = null;
+  }
+  function onResize() {
+    if (!panel.style.left || panel.hidden) return;
+    const left = Math.min(Math.max(0, window.innerWidth - panel.offsetWidth), parseFloat(panel.style.left) || 0);
+    const top = Math.min(Math.max(0, window.innerHeight - panel.offsetHeight), parseFloat(panel.style.top) || 0);
+    panel.style.left = left + 'px';
+    panel.style.top = top + 'px';
+  }
+  function onKeyDown(event) {
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat) return;
+    const match = /^Digit([1-9])$/.exec(event.code || '');
+    if (!match) return;
+    const active = document.activeElement;
+    if (active && (isEditable(active) || active.closest?.('input, textarea, select, [contenteditable="true"], [role="textbox"]'))) return;
+    const template = templates[Number(match[1]) - 1];
+    if (!template) return;
+    event.preventDefault();
+    insertPrompt(template.prompt);
+  }
 
-  // ---------- Shortcut Alt+1..Alt+9 ----------
-  document.addEventListener('keydown', (e) => {
-    if (!e.altKey) return;
-    const m = /^Digit([1-9])$/.exec(e.code || '');
-    if (!m) return;
-    const idx = parseInt(m[1], 10) - 1;
-    if (templates[idx]) {
-      e.preventDefault();
-      insertPrompt(templates[idx].prompt);
+  const onStorageChanged = (changes, areaName) => {
+    if (areaName !== 'local' || !changes[STORAGE_KEY]) return;
+    templates = normalizeStored(changes[STORAGE_KEY].newValue);
+    render();
+  };
+  function onPageHide(event) {
+    // Keep the controller intact when the browser stores this page in BFCache.
+    if (!event.persisted) cleanup();
+  }
+
+  function cleanup() {
+    if (destroyed) return;
+    destroyed = true;
+    if (toastTimer !== null) clearTimeout(toastTimer);
+    chrome.storage.onChanged.removeListener(onStorageChanged);
+    document.removeEventListener('keydown', onKeyDown, true);
+    window.removeEventListener('resize', onResize);
+    window.removeEventListener('pagehide', onPageHide);
+    header.removeEventListener('pointerdown', onPointerDown);
+    header.removeEventListener('pointermove', onPointerMove);
+    header.removeEventListener('pointerup', stopDrag);
+    header.removeEventListener('pointercancel', stopDrag);
+    header.removeEventListener('lostpointercapture', stopDrag);
+    listEl.removeEventListener('click', onListClick);
+    panel.querySelector('#ptMin').removeEventListener('click', onMinimize);
+    panel.querySelector('#ptClose').removeEventListener('click', onClose);
+    fab.removeEventListener('click', onFab);
+    host.remove();
+    if (window[CONTROLLER_KEY]?.cleanup === cleanup) delete window[CONTROLLER_KEY];
+  }
+
+  listEl.addEventListener('click', onListClick);
+  panel.querySelector('#ptMin').addEventListener('click', onMinimize);
+  panel.querySelector('#ptClose').addEventListener('click', onClose);
+  fab.addEventListener('click', onFab);
+  header.addEventListener('pointerdown', onPointerDown);
+  header.addEventListener('pointermove', onPointerMove);
+  header.addEventListener('pointerup', stopDrag);
+  header.addEventListener('pointercancel', stopDrag);
+  header.addEventListener('lostpointercapture', stopDrag);
+  document.addEventListener('keydown', onKeyDown, true);
+  window.addEventListener('resize', onResize);
+  window.addEventListener('pagehide', onPageHide);
+  chrome.storage.onChanged.addListener(onStorageChanged);
+
+  window[CONTROLLER_KEY] = { open: openPanel, cleanup };
+  chrome.storage.local.get(STORAGE_KEY, (result) => {
+    if (destroyed) return;
+    if (chrome.runtime.lastError) {
+      templates = DEFAULT_TEMPLATES;
+    } else if (Array.isArray(result[STORAGE_KEY])) {
+      templates = normalizeStored(result[STORAGE_KEY]);
     }
-  });
-
-  // ---------- Muat & sinkron template ----------
-  chrome.storage.local.get(STORAGE_KEY, (res) => {
-    const t = res[STORAGE_KEY];
-    templates = Array.isArray(t) && t.length ? t : DEFAULT_TEMPLATES;
     render();
   });
-
-  chrome.storage.onChanged.addListener((changes, areaName) => {
-    if (areaName === 'local' && changes[STORAGE_KEY]) {
-      const t = changes[STORAGE_KEY].newValue;
-      templates = Array.isArray(t) && t.length ? t : DEFAULT_TEMPLATES;
-      render();
-    }
-  });
+  render();
 })();

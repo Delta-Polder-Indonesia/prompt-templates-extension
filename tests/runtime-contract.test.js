@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const content = await readFile(new URL('../prompt-templates-extension/content.js', import.meta.url), 'utf8');
+const popup = await readFile(new URL('../prompt-templates-extension/popup.js', import.meta.url), 'utf8');
+const manifest = JSON.parse(await readFile(new URL('../prompt-templates-extension/manifest.json', import.meta.url), 'utf8'));
+
+test('content script tidak menjalankan polling atau observer permanen', () => {
+  assert.doesNotMatch(content, /setInterval\s*\(/);
+  assert.doesNotMatch(content, /new\s+MutationObserver\s*\(/);
+  assert.doesNotMatch(content, /requestAnimationFrame\s*\(/);
+});
+
+test('content script tidak menjalankan kode dinamis atau request jaringan sendiri', () => {
+  assert.doesNotMatch(content, /\beval\s*\(/);
+  assert.doesNotMatch(content, /new\s+Function\s*\(/);
+  assert.doesNotMatch(content, /\bfetch\s*\(/);
+  assert.doesNotMatch(content, /XMLHttpRequest/);
+});
+
+test('listener dan timer halaman memiliki jalur pembersihan', () => {
+  assert.match(content, /clearTimeout\(toastTimer\)/);
+  assert.match(content, /removeListener\(onStorageChanged\)/);
+  assert.match(content, /removeEventListener\('keydown', onKeyDown/);
+  assert.match(content, /addEventListener\('pagehide', onPageHide/);
+  assert.match(content, /if \(!event\.persisted\) cleanup\(\)/);
+});
+
+test('ekstensi tidak mendeklarasikan background worker yang selalu aktif', () => {
+  assert.equal(manifest.background, undefined);
+  assert.equal(manifest.permissions.includes('unlimitedStorage'), false);
+});
+
+test('popup memakai penyimpanan lokal dan membatasi impor', () => {
+  assert.match(popup, /file\.size > 1024 \* 1024/);
+  assert.match(popup, /normalizeTemplates/);
+  assert.match(popup, /chrome\.storage\.local\.set/);
+});
+
+test('manual injection dibatasi ke host AI HTTPS yang diizinkan', async () => {
+  assert.match(popup, /ALLOWED_INJECTION_HOSTS/);
+  assert.match(popup, /activeUrl\.protocol !== 'https:'/);
+  assert.match(popup, /ALLOWED_INJECTION_HOSTS\.has\(activeUrl\.hostname\)/);
+});
+
+test('identitas verifier tidak menyimpan alamat email pribadi', async () => {
+  const verifier = await readFile(new URL('../scripts/verify-git-identity.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(verifier, /anakkostbgusop2@gmail\.com/i);
+  assert.match(verifier, /users\.noreply\.github\.com/);
+});
+
+test('workflow CI menggunakan action yang dipin ke commit SHA', async () => {
+  const workflow = await readFile(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /actions\/checkout@[a-f0-9]{40}/);
+  assert.match(workflow, /actions\/setup-node@[a-f0-9]{40}/);
+  assert.doesNotMatch(workflow, /actions\/(?:checkout|setup-node)@v\d/);
+});
