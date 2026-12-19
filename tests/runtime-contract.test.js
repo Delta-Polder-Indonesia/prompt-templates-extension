@@ -23,6 +23,7 @@ test('listener dan timer halaman memiliki jalur pembersihan', () => {
   assert.match(content, /clearTimeout\(toastTimer\)/);
   assert.match(content, /removeListener\(onStorageChanged\)/);
   assert.match(content, /removeEventListener\('keydown', onKeyDown/);
+  assert.match(content, /removeEventListener\('focusin', onFocusIn/);
   assert.match(content, /addEventListener\('pagehide', onPageHide/);
   assert.match(content, /if \(!event\.persisted\) cleanup\(\)/);
 });
@@ -38,10 +39,23 @@ test('popup memakai penyimpanan lokal dan membatasi impor', () => {
   assert.match(popup, /chrome\.storage\.local\.set/);
 });
 
-test('manual injection dibatasi ke host AI HTTPS yang diizinkan', async () => {
-  assert.match(popup, /ALLOWED_INJECTION_HOSTS/);
-  assert.match(popup, /activeUrl\.protocol !== 'https:'/);
-  assert.match(popup, /ALLOWED_INJECTION_HOSTS\.has\(activeUrl\.hostname\)/);
+test('injeksi dapat digunakan di domain web baru dengan izin spesifik situs', () => {
+  assert.match(popup, /chrome\.permissions\.request\(\{ origins: \[originPattern\] \}\)/);
+  assert.match(popup, /chrome\.scripting\.registerContentScripts/);
+  assert.match(popup, /persistAcrossSessions: true/);
+  assert.doesNotMatch(popup, /ALLOWED_INJECTION_HOSTS/);
+  assert.equal(manifest.host_permissions, undefined);
+  assert.equal(manifest.content_scripts, undefined);
+  assert.deepEqual(manifest.optional_host_permissions, ['http://*/*', 'https://*/*']);
+  const injectionHandler = popup.slice(popup.indexOf("getElementById('btnInject').addEventListener"));
+  assert.match(injectionHandler, /setBusy\(true\);\s*try\s*\{\s*const permissionGranted = await chrome\.permissions\.request/);
+  assert.match(injectionHandler, /currentTab\.id/);
+});
+
+test('deteksi input composer mencakup editor HTML generik', () => {
+  assert.match(content, /textarea:not\(\[disabled\]\):not\(\[readonly\]\)/);
+  assert.match(content, /\[contenteditable="plaintext-only"\]/);
+  assert.match(content, /input\[type="search"\]/);
 });
 
 test('identitas verifier tidak menyimpan alamat email pribadi', async () => {

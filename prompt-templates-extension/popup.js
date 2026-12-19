@@ -1,12 +1,6 @@
 import { normalizeTemplates } from './templates.js';
 
 const STORAGE_KEY = 'pt_templates';
-const ALLOWED_INJECTION_HOSTS = new Set([
-  'chatgpt.com', 'chat.openai.com', 'claude.ai', 'gemini.google.com',
-  'aistudio.google.com', 'chat.deepseek.com', 'www.deepseek.com',
-  'copilot.microsoft.com', 'grok.com', 'www.perplexity.ai',
-  'chat.mistral.ai', 'www.kimi.com'
-]);
 const DEFAULT_TEMPLATES = [
   { title: 'Review & Audit', prompt: 'Bertindaklah sebagai senior software engineer. Review dan audit kode berikut secara menyeluruh. Fokus pada: bug/logika, keamanan, performa, dan best practice. Tulis temuan dalam daftar prioritas (Kritis / Sedang / Rendah) dan berikan saran perbaikan untuk tiap temuan.\n\nKode:\n\u0060\u0060\u0060\n\n\u0060\u0060\u0060' },
   { title: 'Commit & Push', prompt: 'Buatkan pesan commit Git yang baik mengikuti konvensi Conventional Commits untuk perubahan berikut. Berikan juga urutan perintah git add, git commit, dan git push yang siap dijalankan.\n\nPerubahan:\n\u0060\u0060\u0060\n\n\u0060\u0060\u0060' },
@@ -18,6 +12,7 @@ const DEFAULT_TEMPLATES = [
 let templates = [];
 let editingId = null;
 let busy = false;
+let currentTab = null;
 
 const listEl = document.getElementById('list');
 const editorEl = document.getElementById('editor');
@@ -34,6 +29,19 @@ function setStatus(message, isError = false) {
 function setBusy(value) {
   busy = value;
   document.querySelectorAll('button').forEach((button) => { button.disabled = value; });
+  const injectButton = document.getElementById('btnInject');
+  if (injectButton) injectButton.disabled = value || !currentTab?.id || !currentTab?.url;
+}
+async function prepareCurrentTab() {
+  const injectButton = document.getElementById('btnInject');
+  if (injectButton) injectButton.disabled = true;
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab?.id && tab.url) currentTab = { id: tab.id, url: tab.url };
+  } catch {
+    currentTab = null;
+  }
+  if (injectButton) injectButton.disabled = busy || !currentTab;
 }
 async function persist(next) {
   setBusy(true);
@@ -198,17 +206,58 @@ document.getElementById('btnReset').addEventListener('click', async () => {
   }
 });
 document.getElementById('btnInject').addEventListener('click', async () => {
+  if (busy) return;
+  if (!currentTab?.id || !currentTab.url) {
+    setStatus('Tab aktif tidak dapat dibaca. Tutup lalu buka kembali popup ekstensi.', true);
+    return;
+  }
+
+  let activeUrl;
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab?.id || !tab.url) throw new Error('Tab aktif tidak ditemukan.');
-    const activeUrl = new URL(tab.url);
-    if (activeUrl.protocol !== 'https:' || !ALLOWED_INJECTION_HOSTS.has(activeUrl.hostname)) {
-      throw new Error('Panel hanya dapat dipasang pada situs AI yang didukung.');
-    }
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });
-    window.close();
+    activeUrl = new URL(currentTab.url);
   } catch {
-    setStatus('Tidak dapat memasang panel pada halaman ini. Coba situs AI yang didukung.', true);
+    setStatus('URL tab aktif tidak valid.', true);
+    return;
+  }
+  if (!['http:', 'https:'].includes(activeUrl.protocol) || !activeUrl.hostname) {
+    setStatus('Panel hanya dapat dipasang pada halaman web HTTP atau HTTPS.', true);
+    return;
+  }
+
+  // Invoke this before any await so Chrome still recognizes the button click as a user gesture.
+  const originPattern = `${activeUrl.protocol}//${activeUrl.hostname}/*`;
+  setBusy(true);
+  try {
+    const permissionGranted = await chrome.permissions.request({ origins: [originPattern] });
+    if (!permissionGranted) throw new Error('Izin situs tidak diberikan.');
+
+    const hostToken = btoa(activeUrl.hostname.toLowerCase())
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/g, '');
+    const scheme = activeUrl.protocol === 'https:' ? 'https' : 'http';
+    const registrationId = `pt-${scheme}-${hostToken}`;
+    const registered = await chrome.scripting.getRegisteredContentScripts({ ids: [registrationId] });
+    const script = {
+      id: registrationId,
+      matches: [originPattern],
+      js: ['content.js'],
+      runAt: 'document_idle',
+      persistAcrossSessions: true
+    };
+    if (registered.length) {
+      await chrome.scripting.updateContentScripts([script]);
+    } else {
+      await chrome.scripting.registerContentScripts([script]);
+    }
+
+    await chrome.scripting.executeScript({ target: { tabId: currentTab.id }, files: ['content.js'] });
+    window.close();
+  } catch (error) {
+    setStatus(error?.message || 'Tidak dapat memasang panel. Coba izinkan akses situs pada dialog browser.', true);
+  } finally {
+    setBusy(false);
   }
 });
+prepareCurrentTab();
 load();

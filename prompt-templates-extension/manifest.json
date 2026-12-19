@@ -5,19 +5,9 @@
   "version": "1.0.0",
   "description": "Notepad template prompt untuk AI chat (ChatGPT, Claude, Gemini, DeepSeek, dll). Klik nomor template untuk memasukkan prompt ke kolom chat.",
   "permissions": ["storage", "scripting", "activeTab"],
-  "host_permissions": [
-    "https://chatgpt.com/*",
-    "https://chat.openai.com/*",
-    "https://claude.ai/*",
-    "https://gemini.google.com/*",
-    "https://aistudio.google.com/*",
-    "https://chat.deepseek.com/*",
-    "https://www.deepseek.com/*",
-    "https://copilot.microsoft.com/*",
-    "https://grok.com/*",
-    "https://www.perplexity.ai/*",
-    "https://chat.mistral.ai/*",
-    "https://www.kimi.com/*"
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
   ],
   "action": {
     "default_popup": "popup.html",
@@ -32,25 +22,5 @@
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
-  },
-  "content_scripts": [
-    {
-      "matches": [
-        "https://chatgpt.com/*",
-        "https://chat.openai.com/*",
-        "https://claude.ai/*",
-        "https://gemini.google.com/*",
-        "https://aistudio.google.com/*",
-        "https://chat.deepseek.com/*",
-        "https://www.deepseek.com/*",
-        "https://copilot.microsoft.com/*",
-        "https://grok.com/*",
-        "https://www.perplexity.ai/*",
-        "https://chat.mistral.ai/*",
-        "https://www.kimi.com/*"
-      ],
-      "js": ["content.js"],
-      "run_at": "document_idle"
-    }
-  ]
+  }
 }

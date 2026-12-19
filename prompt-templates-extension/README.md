@@ -3,14 +3,21 @@
 Ekstensi Chrome Manifest V3 untuk menyimpan template prompt dan memasukkannya ke kolom chat AI. Prompt **tidak dikirim otomatis**; pengguna tetap memeriksa dan menekan tombol kirim sendiri.
 
 ## Fitur
-- Panel ringan di situs AI yang didukung.
+- Panel ringan di situs web HTTP(S) pilihan setelah izin domain diberikan.
 - Tambah, edit, hapus, urutkan, impor, dan ekspor template.
 - Shortcut Alt+1 sampai Alt+9.
 - Panel dapat dipindahkan, diminimalkan, ditutup, dan dibuka kembali.
 - Template tersimpan lokal melalui `chrome.storage.local`.
 
-## Situs yang didukung otomatis
-ChatGPT, Claude, Gemini, Google AI Studio, DeepSeek, Copilot, Grok, Perplexity, Mistral, dan Kimi. Struktur halaman situs dapat berubah; dukungan composer perlu diuji ulang bila penyedia mengubah antarmukanya.
+## Dukungan lintas situs AI
+Ekstensi tidak lagi dikunci ke daftar domain AI tertentu. Untuk memakai panel di situs AI atau halaman web lain:
+1. Buka situs tersebut, lalu klik ikon ekstensi.
+2. Pilih **Aktifkan panel di situs ini**.
+3. Setujui izin untuk domain yang sedang dibuka di dialog browser.
+
+Izin diberikan per domain dan baru diminta setelah Anda menekan tombol; ekstensi tidak meminta akses ke semua situs sekaligus. Setelah diizinkan, panel tersedia pada halaman domain tersebut berikutnya. Ini juga bekerja untuk situs AI baru yang belum dikenal, misalnya ChatGPT, Claude, Gemini, DeepSeek, Copilot, Grok, Perplexity, dan lainnya. Jika domain/subdomain berbeda, aktifkan akses pada domain itu juga.
+
+Pemasangan panel mencoba mendeteksi kolom `textarea` dan editor `contenteditable` secara umum. Situs yang memakai editor khusus atau iframe lintas-domain mungkin tetap memerlukan penyesuaian; halaman internal browser, Chrome Web Store, dan halaman `chrome://` tidak mengizinkan ekstensi menyisipkan skrip.
 
 ## Instalasi
 1. Buka `chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`).

@@ -58,7 +58,9 @@ jobs:
               if (!resolved.startsWith(path.resolve(root) + path.sep) || !fs.existsSync(resolved)) fail('Invalid or missing manifest file: ' + file);
             }
             if (!manifest.action?.default_popup) fail('Popup entry is required.');
-            if (!Array.isArray(manifest.content_scripts) || !manifest.content_scripts.length) fail('Content script is required.');
+            if (manifest.content_scripts?.length) fail('Site scripts must be registered only after explicit user action.');
+            if (!manifest.optional_host_permissions?.includes('https://*/*')) fail('HTTPS per-site permissions are required.');
+            if (!manifest.optional_host_permissions?.includes('http://*/*')) fail('HTTP per-site permissions are required.');
             if ((manifest.permissions ?? []).some((permission) => !['storage', 'scripting', 'activeTab'].includes(permission))) fail('Unexpected broad permission.');
           }
           for (const file of ['README.md','manifest.json','content.js','popup.html','popup.css','popup.js','templates.js']) {

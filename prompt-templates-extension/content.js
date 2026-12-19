@@ -19,6 +19,7 @@
   let templates = DEFAULT_TEMPLATES;
   let toastTimer = null;
   let drag = null;
+  let lastFocusedInput = null;
   let destroyed = false;
 
   const host = document.createElement('div');
@@ -124,10 +125,30 @@
   }
 
   function isEditable(el) {
-    return el && (el.isContentEditable || el.matches('textarea, input[type="text"], input:not([type])'));
+    return Boolean(el && el.nodeType === Node.ELEMENT_NODE && (
+      el.isContentEditable || el.matches('textarea, input[type="text"], input[type="search"], input:not([type])')
+    ));
+  }
+
+  function isClearlyNonChatInput(el) {
+    if (!el || typeof el.getAttribute !== 'function') return false;
+    const label = [el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.getAttribute('data-placeholder'), el.getAttribute('data-testid')].join(' ').toLowerCase();
+    return /search|cari|filter|comment|komentar/.test(label);
+  }
+
+  function onFocusIn(event) {
+    const target = event.target;
+    if (host.contains(target)) return;
+    const editable = isEditable(target) ? target : target?.closest?.('textarea, input[type="text"], input[type="search"], input:not([type]), [contenteditable="true"], [contenteditable="plaintext-only"]');
+    if (editable && isEditable(editable) && isVisible(editable) && !isClearlyNonChatInput(editable)) {
+      lastFocusedInput = editable;
+    }
   }
 
   function findChatInput() {
+    if (lastFocusedInput && isEditable(lastFocusedInput) && isVisible(lastFocusedInput) && !isClearlyNonChatInput(lastFocusedInput)) {
+      return lastFocusedInput;
+    }
     const hostName = location.hostname;
     const siteSelectors = [
       ['chatgpt.com', '#prompt-textarea', 'textarea[data-testid*="prompt"]', '[contenteditable="true"][data-placeholder]'],
@@ -145,15 +166,14 @@
     ];
     const config = siteSelectors.find(([domain]) => hostName === domain);
     const selectors = config ? config.slice(1) : [];
-    selectors.push('textarea:not([disabled]):not([readonly])', '[contenteditable="true"]', '[role="textbox"][contenteditable="true"]');
+    selectors.push('textarea:not([disabled]):not([readonly])', 'input[type="search"]:not([disabled]):not([readonly])', '[contenteditable="true"]', '[contenteditable="plaintext-only"]', '[role="textbox"][contenteditable]');
     const seen = new Set();
     const candidates = [];
     for (const selector of selectors) {
       for (const el of document.querySelectorAll(selector)) {
         if (seen.has(el) || !isEditable(el) || !isVisible(el)) continue;
         seen.add(el);
-        const label = [el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.getAttribute('data-placeholder'), el.getAttribute('data-testid')].join(' ').toLowerCase();
-        if (/search|cari|filter|comment|komentar/.test(label)) continue;
+        if (isClearlyNonChatInput(el)) continue;
         const rect = el.getBoundingClientRect();
         const score = (document.activeElement === el ? 100000 : 0) + rect.bottom * 10 + Math.min(rect.width, 1200) / 20;
         candidates.push({ el, score });
@@ -178,13 +198,14 @@
     const end = typeof el.selectionEnd === 'number' ? el.selectionEnd : start;
     const value = el.value || '';
     const insertion = (start > 0 && value[start - 1] !== '\n' ? '\n' : '') + text;
+    const nextValue = value.slice(0, start) + insertion + value.slice(end);
     const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')?.set;
-    if (setter) setter.call(el, value.slice(0, start) + insertion + value.slice(end));
-    else el.value = value.slice(0, start) + insertion + value.slice(end);
+    if (setter) setter.call(el, nextValue);
+    else el.value = nextValue;
     const caret = start + insertion.length;
     try { el.setSelectionRange(caret, caret); } catch { /* input type may not support selection */ }
     dispatchInput(el, insertion);
-    return el.value.includes(text);
+    return el.value === nextValue;
   }
 
   function insertIntoContentEditable(el, text) {
@@ -198,6 +219,7 @@
       range.collapse(false);
     }
     el.focus();
+    const beforeText = el.textContent || '';
     selection?.removeAllRanges();
     selection?.addRange(range);
 
@@ -214,7 +236,8 @@
       selection?.addRange(fallback);
       dispatchInput(el, text);
     }
-    return (el.textContent || '').includes(text);
+    const afterText = el.textContent || '';
+    return afterText !== beforeText && afterText.includes(text);
   }
 
   function insertPrompt(text) {
@@ -319,6 +342,7 @@
     if (toastTimer !== null) clearTimeout(toastTimer);
     chrome.storage.onChanged.removeListener(onStorageChanged);
     document.removeEventListener('keydown', onKeyDown, true);
+    document.removeEventListener('focusin', onFocusIn, true);
     window.removeEventListener('resize', onResize);
     window.removeEventListener('pagehide', onPageHide);
     header.removeEventListener('pointerdown', onPointerDown);
@@ -344,6 +368,7 @@
   header.addEventListener('pointercancel', stopDrag);
   header.addEventListener('lostpointercapture', stopDrag);
   document.addEventListener('keydown', onKeyDown, true);
+  document.addEventListener('focusin', onFocusIn, true);
   window.addEventListener('resize', onResize);
   window.addEventListener('pagehide', onPageHide);
   chrome.storage.onChanged.addListener(onStorageChanged);
