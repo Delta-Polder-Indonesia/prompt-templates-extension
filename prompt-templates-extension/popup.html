@@ -2,39 +2,25 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Template Prompt</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <header>
-    <h1>📋 Template Prompt</h1>
-    <p class="sub">Daftar template bernomor. Di halaman AI chat, klik nomornya untuk memasukkan prompt ke kolom chat.</p>
-  </header>
-
-  <div id="list"></div>
-
+  <header><h1>Template Prompt</h1><p class="sub">Daftar prompt bernomor. Klik template untuk memasukkannya ke kolom chat AI.</p></header>
+  <div id="status" class="status" role="status" aria-live="polite"></div>
+  <div id="list" aria-label="Daftar template"></div>
   <div id="editor" hidden>
-    <label for="fTitle">Judul (mis. Review &amp; Audit)</label>
-    <input id="fTitle" type="text" placeholder="Judul template">
-    <label for="fPrompt">Isi prompt</label>
-    <textarea id="fPrompt" rows="7" placeholder="Tulis prompt di sini..."></textarea>
-    <div class="row">
-      <button id="btnSave" class="primary">Simpan</button>
-      <button id="btnCancel">Batal</button>
-    </div>
+    <label for="fTitle">Judul</label><input id="fTitle" type="text" maxlength="120" placeholder="Judul template">
+    <label for="fPrompt">Isi prompt</label><textarea id="fPrompt" rows="7" maxlength="20000" placeholder="Tulis prompt di sini..."></textarea>
+    <div class="row"><button id="btnSave" class="primary" type="button">Simpan</button><button id="btnCancel" type="button">Batal</button></div>
   </div>
-
-  <button id="btnAdd" class="primary block">+ Tambah Template</button>
-
+  <button id="btnAdd" class="primary block" type="button">+ Tambah Template</button>
   <div class="tools">
-    <button id="btnInject">Tampilkan panel di situs ini</button>
-    <button id="btnExport">Ekspor JSON</button>
-    <button id="btnImport">Impor JSON</button>
-    <input type="file" id="fileImport" accept="application/json" hidden>
-    <button id="btnReset">Reset ke bawaan</button>
+    <button id="btnInject" type="button">Tampilkan panel di situs ini</button><button id="btnExport" type="button">Ekspor JSON</button><button id="btnImport" type="button">Impor JSON</button>
+    <input type="file" id="fileImport" accept="application/json,.json" hidden><button id="btnReset" type="button">Reset ke bawaan</button>
   </div>
-
-  <p class="hint">Panel otomatis muncul di ChatGPT, Claude, Gemini, DeepSeek, dll. Shortcut di halaman chat: <b>Alt+1</b> s/d <b>Alt+9</b>.</p>
-
-  <script src="popup.js"></script>
+  <p class="hint">Shortcut halaman chat: Alt+1 sampai Alt+9. Prompt tidak dikirim otomatis.</p>
+  <script type="module" src="popup.js"></script>
 </body>
 </html>

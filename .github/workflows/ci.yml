@@ -1,0 +1,88 @@
+name: Repository Identity & Quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repository-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  identity-and-quality:
+    name: Identity, static checks, and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Validate repository and Manifest V3
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          const root = 'prompt-templates-extension';
+          const errors = [];
+          const fail = (message) => errors.push(message);
+          if (process.env.GITHUB_REPOSITORY !== 'Delta-Polder-Indonesia/prompt-templates-extension') fail('Unexpected repository identity.');
+          if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) fail('Application directory is missing.');
+          let manifest;
+          try { manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8')); }
+          catch (error) { fail('manifest.json invalid: ' + error.message); }
+          if (manifest) {
+            if (manifest.manifest_version !== 3) fail('manifest_version must be 3.');
+            if (manifest.name !== 'Notepad Template Prompt — AI Chat') fail('Unexpected extension name.');
+            if (manifest.short_name !== 'Template Prompt') fail('Unexpected short name.');
+            if (!/^\d+\.\d+\.\d+$/.test(manifest.version ?? '')) fail('Invalid semantic version.');
+            const refs = [
+              manifest.action?.default_popup,
+              ...Object.values(manifest.action?.default_icon ?? {}),
+              ...Object.values(manifest.icons ?? {}),
+              ...(manifest.content_scripts ?? []).flatMap((entry) => entry.js ?? []),
+              ...(manifest.content_scripts ?? []).flatMap((entry) => entry.css ?? [])
+            ].filter(Boolean);
+            for (const file of refs) {
+              const resolved = path.resolve(root, file);
+              if (!resolved.startsWith(path.resolve(root) + path.sep) || !fs.existsSync(resolved)) fail('Invalid or missing manifest file: ' + file);
+            }
+            if (!manifest.action?.default_popup) fail('Popup entry is required.');
+            if (!Array.isArray(manifest.content_scripts) || !manifest.content_scripts.length) fail('Content script is required.');
+            if ((manifest.permissions ?? []).some((permission) => !['storage', 'scripting', 'activeTab'].includes(permission))) fail('Unexpected broad permission.');
+          }
+          for (const file of ['README.md','manifest.json','content.js','popup.html','popup.css','popup.js','templates.js']) {
+            if (!fs.existsSync(path.join(root, file))) fail('Required file missing: ' + file);
+          }
+          if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
+          console.log('Manifest and repository checks passed.');
+          NODE
+      - name: Check JavaScript syntax
+        run: |
+          node --check prompt-templates-extension/content.js
+          node --check prompt-templates-extension/popup.js
+          node --check prompt-templates-extension/templates.js
+      - name: Run unit tests
+        run: node --test tests/*.test.js
+      - name: Validate JSON and HTML references
+        run: |
+          node -e "JSON.parse(require('node:fs').readFileSync('prompt-templates-extension/manifest.json','utf8'))"
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const html = fs.readFileSync('prompt-templates-extension/popup.html','utf8');
+          for (const file of ['popup.css','popup.js']) {
+            if (!html.includes(file)) throw new Error('Popup reference missing: ' + file);
+          }
+          if (/<script(?![^>]*src=)/i.test(html)) throw new Error('Inline scripts are not allowed.');
+          console.log('Popup references validated.');
+          NODE
