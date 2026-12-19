@@ -1,0 +1,116 @@
+body {
+  width: 380px;
+  margin: 0;
+  font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  background: #f6f7fb;
+  color: #1f2430;
+  padding: 14px;
+}
+
+h1 { font-size: 17px; margin: 0 0 4px; }
+.sub { margin: 0 0 12px; font-size: 12.5px; color: #5b6478; line-height: 1.5; }
+
+.item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: #fff;
+  border: 1px solid #e3e6ef;
+  border-radius: 12px;
+  padding: 10px;
+  margin-bottom: 8px;
+}
+
+.num {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #6366f1;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.meta { flex: 1; min-width: 0; }
+.title { font-weight: 600; font-size: 13.5px; }
+.preview {
+  font-size: 12px;
+  color: #6b7280;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ops { display: flex; gap: 4px; }
+.ops button {
+  border: 1px solid #e3e6ef;
+  background: #f9fafc;
+  border-radius: 8px;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.ops button:hover { background: #eef0ff; }
+
+#editor {
+  background: #fff;
+  border: 1px solid #e3e6ef;
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+#editor label { display: block; font-size: 12px; font-weight: 600; margin: 8px 0 4px; }
+#editor input, #editor textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #d5d9e6;
+  border-radius: 8px;
+  padding: 8px;
+  font: inherit;
+  font-size: 13px;
+}
+
+.row { display: flex; gap: 8px; margin-top: 10px; }
+
+button.primary {
+  background: #6366f1;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 9px 14px;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 13px;
+}
+button.primary:hover { background: #4f52d8; }
+button.block { width: 100%; margin-bottom: 10px; }
+
+#btnCancel {
+  background: #eef0f5;
+  border: none;
+  border-radius: 10px;
+  padding: 9px 14px;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.tools button {
+  flex: 1;
+  min-width: 45%;
+  background: #fff;
+  border: 1px solid #e3e6ef;
+  border-radius: 10px;
+  padding: 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.tools button:hover { background: #eef0ff; }
+
+.hint { font-size: 11.5px; color: #6b7280; margin: 0; line-height: 1.5; }
+.empty { font-size: 13px; color: #6b7280; text-align: center; padding: 8px 0; }
