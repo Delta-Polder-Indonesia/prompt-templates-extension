@@ -39,7 +39,7 @@
   const style = document.createElement('style');
   style.textContent = `
     :host { all: initial; }
-    .pt-panel { position:fixed; right:16px; bottom:16px; display:flex; flex-direction:column; width:350px; max-width:calc(100vw - 32px); max-height:min(560px,calc(100vh - 32px)); z-index:2147483647; font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif; background:#1e2433; color:#eef1f8; border:1px solid rgba(255,255,255,.08); border-radius:14px; box-shadow:0 8px 28px rgba(0,0,0,.32); overflow:hidden; user-select:none; }
+    .pt-panel { position:fixed; right:16px; bottom:16px; display:flex; flex-direction:column; width:380px; height:min(600px,calc(100vh - 32px)); max-width:calc(100vw - 32px); z-index:2147483647; font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif; background:#1e2433; color:#eef1f8; border:1px solid rgba(255,255,255,.08); border-radius:14px; box-shadow:0 8px 28px rgba(0,0,0,.32); overflow:hidden; user-select:none; }
     .pt-header { display:flex; align-items:center; gap:9px; padding:9px 11px; flex:0 0 auto; background:#262d42; }
     .pt-drag { width:29px; height:29px; flex:0 0 auto; border:0; border-radius:8px; background:rgba(255,255,255,.08); color:#eef1f8; cursor:grab; touch-action:none; font:18px/1 "Segoe UI Emoji","Apple Color Emoji",sans-serif; }
     .pt-drag:active { cursor:grabbing; }
@@ -48,10 +48,10 @@
     .pt-btn { width:27px; height:27px; border-radius:7px; border:0; background:rgba(255,255,255,.08); color:#eef1f8; cursor:pointer; font-size:15px; }
     .pt-btn:focus-visible, .pt-drag:focus-visible, .pt-item:focus-visible, .pt-action:focus-visible, .pt-tab:focus-visible, .pt-fab:focus-visible { outline:2px solid #a5b4fc; outline-offset:2px; }
     .pt-btn:hover, .pt-drag:hover { background:rgba(255,255,255,.18); }
-    .pt-body { min-height:0; padding:10px; overflow:auto; overscroll-behavior:contain; }
+    .pt-body { flex:1 1 auto; min-height:0; padding:14px; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; scrollbar-gutter:stable; }
     .pt-panel.min .pt-body, .pt-panel.min .pt-tabs { display:none; }
     .pt-view[hidden], .pt-editor[hidden], .pt-panel[hidden], .pt-fab[hidden], .pt-toast[hidden] { display:none !important; }
-    .pt-list { display:flex; flex-direction:column; gap:6px; max-height:min(330px,calc(100vh - 190px)); overflow:auto; overscroll-behavior:contain; }
+    .pt-list { display:flex; flex-direction:column; gap:8px; overflow:visible; }
     .pt-item { display:flex; gap:10px; align-items:flex-start; width:100%; text-align:left; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.07); border-radius:10px; padding:9px 10px; color:#eef1f8; cursor:pointer; font-family:inherit; }
     .pt-item:hover { background:rgba(99,102,241,.2); }
     .pt-num { flex:0 0 auto; width:24px; height:24px; border-radius:50%; background:#6366f1; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; }
@@ -63,7 +63,7 @@
     .pt-tabs { display:flex; flex:0 0 auto; padding:5px 8px calc(5px + env(safe-area-inset-bottom,0px)); background:#262d42; border-top:1px solid rgba(255,255,255,.08); }
     .pt-tab { flex:1; border:0; border-radius:8px; padding:9px 5px; background:transparent; color:#aab3c8; font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
     .pt-tab[aria-selected="true"] { background:rgba(99,102,241,.25); color:#fff; }
-    .pt-note { display:block; width:100%; min-height:220px; max-height:42vh; resize:vertical; padding:10px; border:1px solid rgba(255,255,255,.14); border-radius:9px; background:#171c29; color:#eef1f8; font:13px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif; user-select:text; }
+    .pt-note { display:block; width:100%; min-height:220px; max-height:none; resize:vertical; padding:10px; border:1px solid rgba(255,255,255,.14); border-radius:9px; background:#171c29; color:#eef1f8; font:13px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif; user-select:text; }
     .pt-note:focus-visible, .pt-field:focus-visible { outline:2px solid #a5b4fc; outline-offset:1px; }
     .pt-note-actions, .pt-editor-actions, .pt-option-top { display:flex; gap:7px; align-items:center; margin-top:8px; }
     .pt-note-status, .pt-option-status { flex:1; min-width:0; overflow:hidden; color:#aab3c8; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
@@ -73,8 +73,12 @@
     .pt-action { border:1px solid rgba(255,255,255,.12); border-radius:7px; padding:6px 9px; background:rgba(255,255,255,.07); color:#eef1f8; font:inherit; font-size:12px; cursor:pointer; }
     .pt-action:hover { background:rgba(255,255,255,.15); }
     .pt-action.primary { border-color:#6366f1; background:#5558d9; color:#fff; }
-    .pt-option-top { justify-content:space-between; margin:0 0 8px; }
-    .pt-option-list { display:flex; flex-direction:column; gap:6px; max-height:min(260px,calc(100vh - 290px)); overflow:auto; }
+    .pt-option-top { justify-content:space-between; flex-wrap:wrap; margin:0 0 8px; }
+    .pt-option-tools { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; padding:10px 0; border-top:1px solid rgba(255,255,255,.09); border-bottom:1px solid rgba(255,255,255,.09); }
+    .pt-option-tools .pt-action { flex:1 1 auto; }
+    .pt-panel, .pt-panel *, .pt-panel *::before, .pt-panel *::after { box-sizing:border-box; }
+    @media (max-width:480px) { .pt-panel { right:8px; bottom:8px; width:calc(100vw - 16px); height:min(600px,calc(100vh - 16px)); max-width:none; } }
+    .pt-option-list { display:flex; flex-direction:column; gap:7px; overflow:visible; }
     .pt-option-row { display:flex; align-items:center; gap:7px; padding:8px; border:1px solid rgba(255,255,255,.08); border-radius:9px; background:rgba(255,255,255,.04); }
     .pt-option-meta { flex:1; min-width:0; }
     .pt-option-title { display:block; overflow:hidden; color:#eef1f8; font-size:12px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
@@ -123,6 +127,7 @@
           <button class="pt-action primary" id="ptAddTemplate" type="button">+ Tambah</button>
         </div>
         <div class="pt-option-list" role="list"></div>
+        <div class="pt-option-tools"><button class="pt-action" id="ptExportTemplates" type="button">Ekspor JSON</button><button class="pt-action" id="ptImportTemplates" type="button">Impor JSON</button><button class="pt-action" id="ptResetTemplates" type="button">Reset bawaan</button><input id="ptImportFile" type="file" accept="application/json,.json" hidden></div>
         <div class="pt-editor" hidden>
           <label for="ptTemplateTitle">Judul template</label>
           <input class="pt-field" id="ptTemplateTitle" type="text" maxlength="120" placeholder="Judul">
@@ -572,6 +577,36 @@
     openTemplateEditor();
   }
 
+  const importFileEl = panel.querySelector('#ptImportFile');
+  function exportTemplates() {
+    try {
+      const blob = new Blob([JSON.stringify(templates, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url; link.download = 'template-prompt.json'; link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setOptionStatus('Ekspor template dimulai.');
+    } catch (error) { setOptionStatus('Gagal mengekspor: ' + (error?.message || 'kesalahan.'), true); }
+  }
+  function requestTemplateImport() { importFileEl.click(); }
+  async function importTemplates() {
+    const file = importFileEl.files?.[0];
+    if (!file) return;
+    try {
+      if (file.size > 1024 * 1024) throw new RangeError('Ukuran file maksimal 1 MB.');
+      const parsed = JSON.parse(await file.text());
+      if (!Array.isArray(parsed) || parsed.length > MAX_TEMPLATES) throw new TypeError('Format atau jumlah template tidak valid.');
+      const imported = normalizeStored(parsed);
+      if (imported.length !== parsed.length) throw new TypeError('Data template tidak valid.');
+      await persistTemplates(imported, imported.length + ' template berhasil diimpor.');
+    } catch (error) { setOptionStatus('Impor ditolak: ' + (error?.message || 'format tidak valid.'), true); }
+    finally { importFileEl.value = ''; }
+  }
+  async function resetTemplates() {
+    if (!window.confirm('Kembalikan template ke bawaan? Template buatan akan diganti.')) return;
+    if (await persistTemplates(defaultTemplates(), 'Template bawaan dipulihkan.')) closeTemplateEditor();
+  }
+
   function setNoteStatus(message, isError = false) {
     noteStatusEl.textContent = message;
     noteStatusEl.dataset.error = String(isError);
@@ -736,6 +771,10 @@
     panel.querySelector('#ptAddTemplate').removeEventListener('click', onAddTemplate);
     panel.querySelector('#ptTemplateSave').removeEventListener('click', onTemplateSave);
     panel.querySelector('#ptTemplateCancel').removeEventListener('click', closeTemplateEditor);
+    panel.querySelector('#ptExportTemplates').removeEventListener('click', exportTemplates);
+    panel.querySelector('#ptImportTemplates').removeEventListener('click', requestTemplateImport);
+    panel.querySelector('#ptResetTemplates').removeEventListener('click', resetTemplates);
+    importFileEl.removeEventListener('change', importTemplates);
     fab.removeEventListener('click', onFab);
     host.remove();
     if (window[CONTROLLER_KEY]?.cleanup === cleanup) delete window[CONTROLLER_KEY];
@@ -753,6 +792,10 @@
   panel.querySelector('#ptAddTemplate').addEventListener('click', onAddTemplate);
   panel.querySelector('#ptTemplateSave').addEventListener('click', onTemplateSave);
   panel.querySelector('#ptTemplateCancel').addEventListener('click', closeTemplateEditor);
+  panel.querySelector('#ptExportTemplates').addEventListener('click', exportTemplates);
+  panel.querySelector('#ptImportTemplates').addEventListener('click', requestTemplateImport);
+  panel.querySelector('#ptResetTemplates').addEventListener('click', resetTemplates);
+  importFileEl.addEventListener('change', importTemplates);
   fab.addEventListener('click', onFab);
   dragHandle.addEventListener('pointerdown', onPointerDown);
   dragHandle.addEventListener('pointermove', onPointerMove);

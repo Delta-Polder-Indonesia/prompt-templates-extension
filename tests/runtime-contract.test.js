@@ -33,10 +33,10 @@ test('ekstensi tidak mendeklarasikan background worker yang selalu aktif', () =>
   assert.equal(manifest.permissions.includes('unlimitedStorage'), false);
 });
 
-test('popup memakai penyimpanan lokal dan membatasi impor', () => {
-  assert.match(popup, /file\.size > 1024 \* 1024/);
-  assert.match(popup, /normalizeTemplates/);
-  assert.match(popup, /chrome\.storage\.local\.set/);
+test('popup hanya menjadi launcher dan tidak menduplikasi pengelolaan template', () => {
+  assert.doesNotMatch(popup, /normalizeTemplates|btnExport|btnImport|btnReset|btnAdd/);
+  assert.match(popup, /chrome\\.permissions\\.request/);
+  assert.match(popup, /chrome\\.scripting\\.registerContentScripts/);
 });
 
 test('injeksi dapat digunakan di domain web baru dengan izin spesifik situs', () => {
@@ -60,17 +60,18 @@ test('deteksi input composer mencakup editor HTML generik', () => {
   assert.match(content, /input\[type="search"\]/);
 });
 
-test('panel tunggal menyediakan Prompt, Note, Options, dan pegangan drag', () => {
+test('panel tunggal stabil, scrollable, dan memuat seluruh alat pengelolaan', () => {
   for (const tab of ['prompt', 'note', 'options']) assert.match(content, new RegExp('data-tab="' + tab + '"'));
-  assert.match(content, /NOTE_STORAGE_KEY = 'pt_note:' \+ location\.origin/);
-  assert.match(content, /ptNoteSave/);
-  assert.match(content, /setTimeout\(onNoteSave, 450\)/);
+  assert.match(content, /NOTE_STORAGE_KEY = 'pt_note:' \\+ location\\.origin/);
   assert.match(content, /ptAddTemplate/);
-  assert.match(content, /button\.dataset\.action = action/);
-  assert.match(content, /persistTemplates\(templates\.filter/);
-  assert.match(content, /Pegangan untuk menggeser panel/);
-  assert.match(content, /dragHandle\.setPointerCapture/);
-  assert.match(content, /removeEventListener\('pointerdown', onPointerDown/);
+  assert.match(content, /ptExportTemplates/);
+  assert.match(content, /ptImportTemplates/);
+  assert.match(content, /ptResetTemplates/);
+  assert.match(content, /file\\.size > 1024 \\* 1024/);
+  assert.match(content, /overflow-y:auto/);
+  assert.match(content, /height:min\\(600px/);
+  assert.match(content, /dragHandle\\.setPointerCapture/);
+  assert.match(content, /removeEventListener\\('pointerdown', onPointerDown/);
 });
 
 test('content script tetap aman jika Chrome storage API tidak tersedia', () => {
