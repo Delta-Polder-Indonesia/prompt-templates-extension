@@ -6,8 +6,10 @@ Ekstensi Chrome Manifest V3 untuk menyimpan template prompt dan memasukkannya ke
 - Panel ringan di situs web HTTP(S) pilihan setelah izin domain diberikan.
 - Tambah, edit, hapus, urutkan, impor, dan ekspor template.
 - Shortcut Alt+1 sampai Alt+9.
-- Panel dapat dipindahkan, diminimalkan, ditutup, dan dibuka kembali.
-- Template tersimpan lokal melalui `chrome.storage.local`.
+- Satu panel menggabungkan tab **Prompt**, **Note**, dan **Options**.
+- Tab Note menyimpan catatan secara otomatis secara lokal per origin situs; tab Options dapat menambah, mengedit, menghapus, dan mengurutkan template.
+- Panel dapat dipindahkan melalui ikon tangan genggam, diminimalkan, ditutup, dan dibuka kembali.
+- Template dan catatan tersimpan lokal melalui `chrome.storage.local`.
 
 ## Dukungan lintas situs AI
 Ekstensi tidak lagi dikunci ke daftar domain AI tertentu. Untuk memakai panel di situs AI atau halaman web lain:

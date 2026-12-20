@@ -58,6 +58,19 @@ test('deteksi input composer mencakup editor HTML generik', () => {
   assert.match(content, /input\[type="search"\]/);
 });
 
+test('panel tunggal menyediakan Prompt, Note, Options, dan pegangan drag', () => {
+  for (const tab of ['prompt', 'note', 'options']) assert.match(content, new RegExp('data-tab="' + tab + '"'));
+  assert.match(content, /NOTE_STORAGE_KEY = 'pt_note:' \+ location\.origin/);
+  assert.match(content, /ptNoteSave/);
+  assert.match(content, /setTimeout\(onNoteSave, 450\)/);
+  assert.match(content, /ptAddTemplate/);
+  assert.match(content, /button\.dataset\.action = action/);
+  assert.match(content, /persistTemplates\(templates\.filter/);
+  assert.match(content, /Pegangan untuk menggeser panel/);
+  assert.match(content, /dragHandle\.setPointerCapture/);
+  assert.match(content, /removeEventListener\('pointerdown', onPointerDown/);
+});
+
 test('identitas verifier tidak menyimpan alamat email pribadi', async () => {
   const verifier = await readFile(new URL('../scripts/verify-git-identity.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(verifier, /anakkostbgusop2@gmail\.com/i);
