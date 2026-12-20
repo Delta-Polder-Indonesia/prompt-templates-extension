@@ -243,6 +243,7 @@ document.getElementById('btnInject').addEventListener('click', async () => {
       matches: [originPattern],
       js: ['content.js'],
       runAt: 'document_idle',
+      world: 'ISOLATED',
       persistAcrossSessions: true
     };
     if (registered.length) {
@@ -251,7 +252,7 @@ document.getElementById('btnInject').addEventListener('click', async () => {
       await chrome.scripting.registerContentScripts([script]);
     }
 
-    await chrome.scripting.executeScript({ target: { tabId: currentTab.id }, files: ['content.js'] });
+    await chrome.scripting.executeScript({ target: { tabId: currentTab.id }, files: ['content.js'], world: 'ISOLATED' });
     window.close();
   } catch (error) {
     setStatus(error?.message || 'Tidak dapat memasang panel. Coba izinkan akses situs pada dialog browser.', true);

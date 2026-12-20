@@ -7,6 +7,9 @@
   }
 
   const STORAGE_KEY = 'pt_templates';
+  const extensionStorage = globalThis.chrome?.storage;
+  const extensionLocalStorage = extensionStorage?.local;
+  const storageChangeEvents = extensionStorage?.onChanged;
   const MAX_TEMPLATES = 50;
   const MAX_TITLE_LENGTH = 120;
   const MAX_PROMPT_LENGTH = 20000;
@@ -498,8 +501,12 @@
 
   async function persistTemplates(next, message) {
     const normalized = normalizeStored(next);
+    if (!extensionLocalStorage?.set) {
+      setOptionStatus('Chrome storage tidak tersedia di konteks ini.', true);
+      return false;
+    }
     try {
-      await chrome.storage.local.set({ [STORAGE_KEY]: normalized });
+      await extensionLocalStorage.set({ [STORAGE_KEY]: normalized });
       templates = normalized;
       render();
       setOptionStatus(message);
@@ -580,8 +587,12 @@
     if (noteSaveTimer !== null) clearTimeout(noteSaveTimer);
     noteSaveTimer = null;
     const value = noteEl.value.slice(0, MAX_NOTE_LENGTH);
-    chrome.storage.local.set({ [NOTE_STORAGE_KEY]: value }, () => {
-      if (chrome.runtime.lastError) {
+    if (!extensionLocalStorage?.set) {
+      setNoteStatus('Chrome storage tidak tersedia di konteks ini.', true);
+      return;
+    }
+    extensionLocalStorage.set({ [NOTE_STORAGE_KEY]: value }, () => {
+      if (globalThis.chrome?.runtime?.lastError) {
         setNoteStatus('Gagal menyimpan catatan.', true);
         return;
       }
@@ -593,8 +604,12 @@
     if (!window.confirm('Hapus catatan untuk situs ini?')) return;
     if (noteSaveTimer !== null) clearTimeout(noteSaveTimer);
     noteSaveTimer = null;
-    chrome.storage.local.remove(NOTE_STORAGE_KEY, () => {
-      if (chrome.runtime.lastError) {
+    if (!extensionLocalStorage?.remove) {
+      setNoteStatus('Chrome storage tidak tersedia di konteks ini.', true);
+      return;
+    }
+    extensionLocalStorage.remove(NOTE_STORAGE_KEY, () => {
+      if (globalThis.chrome?.runtime?.lastError) {
         setNoteStatus('Gagal menghapus catatan.', true);
         return;
       }
@@ -604,9 +619,16 @@
   }
 
   function loadStoredData() {
-    chrome.storage.local.get([STORAGE_KEY, NOTE_STORAGE_KEY], (result) => {
+    if (!extensionLocalStorage?.get) {
+      templates = defaultTemplates();
+      render();
+      setOptionStatus('Chrome storage tidak tersedia di konteks ini.', true);
+      setNoteStatus('Catatan tidak dapat dimuat atau disimpan.', true);
+      return;
+    }
+    extensionLocalStorage.get([STORAGE_KEY, NOTE_STORAGE_KEY], (result) => {
       if (destroyed) return;
-      if (chrome.runtime.lastError) {
+      if (globalThis.chrome?.runtime?.lastError) {
         templates = defaultTemplates();
         setOptionStatus('Penyimpanan tidak dapat dibaca.', true);
         setNoteStatus('Catatan belum dapat dimuat.', true);
@@ -692,7 +714,7 @@
     destroyed = true;
     if (toastTimer !== null) clearTimeout(toastTimer);
     if (noteSaveTimer !== null) clearTimeout(noteSaveTimer);
-    chrome.storage.onChanged.removeListener(onStorageChanged);
+    if (storageChangeEvents?.removeListener) storageChangeEvents.removeListener(onStorageChanged);
     document.removeEventListener('keydown', onKeyDown, true);
     document.removeEventListener('focusin', onFocusIn, true);
     window.removeEventListener('resize', onResize);
@@ -741,7 +763,7 @@
   document.addEventListener('focusin', onFocusIn, true);
   window.addEventListener('resize', onResize);
   window.addEventListener('pagehide', onPageHide);
-  chrome.storage.onChanged.addListener(onStorageChanged);
+  if (storageChangeEvents?.addListener) storageChangeEvents.addListener(onStorageChanged);
 
   window[CONTROLLER_KEY] = { open: openPanel, cleanup };
   loadStoredData();
