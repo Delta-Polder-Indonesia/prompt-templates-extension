@@ -29,6 +29,7 @@
   let drag = null;
   let lastFocusedInput = null;
   let activeTab = 'prompt';
+  let activeView = 'prompt';
   let editingTemplateId = null;
   let destroyed = false;
 
@@ -38,56 +39,82 @@
   const shadow = host.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
   style.textContent = `
-    :host { all: initial; }
-    .pt-panel { position:fixed; right:16px; bottom:16px; display:flex; flex-direction:column; width:350px; max-width:calc(100vw - 32px); max-height:min(560px,calc(100vh - 32px)); z-index:2147483647; font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif; background:#1e2433; color:#eef1f8; border:1px solid rgba(255,255,255,.08); border-radius:14px; box-shadow:0 8px 28px rgba(0,0,0,.32); overflow:hidden; user-select:none; }
-    .pt-header { display:flex; align-items:center; gap:9px; padding:9px 11px; flex:0 0 auto; background:#262d42; }
-    .pt-drag { width:29px; height:29px; flex:0 0 auto; border:0; border-radius:8px; background:rgba(255,255,255,.08); color:#eef1f8; cursor:grab; touch-action:none; font:18px/1 "Segoe UI Emoji","Apple Color Emoji",sans-serif; }
+    :host { all:initial; color-scheme:dark; }
+    .pt-panel { position:fixed; right:16px; bottom:16px; display:flex; flex-direction:column; width:356px; max-width:calc(100vw - 32px); height:min(452px,calc(100vh - 32px)); min-height:280px; z-index:2147483647; overflow:hidden; border:1px solid rgba(63,63,70,.9); border-radius:12px; background:#111114; color:#f4f4f5; box-shadow:0 20px 50px rgba(0,0,0,.75); font:13px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif; user-select:none; }
+    .pt-header { height:44px; min-height:44px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 12px; border-bottom:1px solid rgba(39,39,42,.9); background:#111114; }
+    .pt-brand { display:flex; align-items:center; gap:8px; min-width:0; }
+    .pt-drag { width:22px; height:26px; flex:0 0 auto; padding:0; border:0; border-radius:5px; background:transparent; color:#a1a1aa; cursor:grab; touch-action:none; font:15px/1 "Segoe UI Emoji","Apple Color Emoji",sans-serif; }
+    .pt-drag:hover { color:#fafafa; background:#202026; }
     .pt-drag:active { cursor:grabbing; }
-    .pt-title { flex:1; min-width:0; font-size:13.5px; font-weight:700; }
-    .pt-actions { display:flex; gap:6px; }
-    .pt-btn { width:27px; height:27px; border-radius:7px; border:0; background:rgba(255,255,255,.08); color:#eef1f8; cursor:pointer; font-size:15px; }
-    .pt-btn:focus-visible, .pt-drag:focus-visible, .pt-item:focus-visible, .pt-action:focus-visible, .pt-tab:focus-visible, .pt-fab:focus-visible { outline:2px solid #a5b4fc; outline-offset:2px; }
-    .pt-btn:hover, .pt-drag:hover { background:rgba(255,255,255,.18); }
-    .pt-body { min-height:0; padding:10px; overflow:auto; overscroll-behavior:contain; }
+    .pt-logo { width:24px; height:24px; display:flex; align-items:center; justify-content:center; flex:0 0 auto; border:1px solid rgba(63,63,70,.8); border-radius:6px; background:#202026; color:#e4e4e7; }
+    .pt-title { overflow:hidden; color:#f4f4f5; font-size:13px; font-weight:600; letter-spacing:-.02em; text-overflow:ellipsis; white-space:nowrap; }
+    .pt-actions { display:flex; align-items:center; gap:4px; }
+    .pt-btn { width:28px; height:28px; display:flex; align-items:center; justify-content:center; padding:0; border:0; border-radius:6px; background:transparent; color:#a1a1aa; cursor:pointer; transition:background .15s,color .15s; }
+    .pt-btn:hover { background:rgba(39,39,42,.8); color:#fafafa; }
+    .pt-btn svg { width:14px; height:14px; }
+    .pt-btn:focus-visible, .pt-drag:focus-visible, .pt-item:focus-visible, .pt-action:focus-visible, .pt-tab:focus-visible, .pt-fab:focus-visible { outline:2px solid #a1a1aa; outline-offset:2px; }
+    .pt-body { min-height:0; height:352px; flex:1 1 auto; overflow:hidden; background:#111114; }
+    .pt-view { width:100%; height:100%; min-height:0; display:none; flex-direction:column; gap:10px; padding:12px; }
+    .pt-view:not([hidden]) { display:flex; }
+    .pt-view[hidden], .pt-panel[hidden], .pt-fab[hidden], .pt-toast[hidden], .pt-action[hidden] { display:none !important; }
     .pt-panel.min .pt-body, .pt-panel.min .pt-tabs { display:none; }
-    .pt-view[hidden], .pt-editor[hidden], .pt-panel[hidden], .pt-fab[hidden], .pt-toast[hidden] { display:none !important; }
-    .pt-list { display:flex; flex-direction:column; gap:6px; max-height:min(330px,calc(100vh - 190px)); overflow:auto; overscroll-behavior:contain; }
-    .pt-item { display:flex; gap:10px; align-items:flex-start; width:100%; text-align:left; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.07); border-radius:10px; padding:9px 10px; color:#eef1f8; cursor:pointer; font-family:inherit; }
-    .pt-item:hover { background:rgba(99,102,241,.2); }
-    .pt-num { flex:0 0 auto; width:24px; height:24px; border-radius:50%; background:#6366f1; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; }
-    .pt-item-text { flex:1; min-width:0; display:flex; flex-direction:column; }
-    .pt-item-title { font-size:13px; font-weight:600; }
-    .pt-item-preview { font-size:11.5px; color:#aab3c8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    .pt-hint, .pt-empty { margin:8px 0 0; font-size:11px; color:#aab3c8; line-height:1.5; }
-    .pt-view > .pt-hint { display:block; margin:0 0 8px; }
-    .pt-tabs { display:flex; flex:0 0 auto; padding:5px 8px calc(5px + env(safe-area-inset-bottom,0px)); background:#262d42; border-top:1px solid rgba(255,255,255,.08); }
-    .pt-tab { flex:1; border:0; border-radius:8px; padding:9px 5px; background:transparent; color:#aab3c8; font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
-    .pt-tab[aria-selected="true"] { background:rgba(99,102,241,.25); color:#fff; }
-    .pt-note { display:block; width:100%; min-height:220px; max-height:42vh; resize:vertical; padding:10px; border:1px solid rgba(255,255,255,.14); border-radius:9px; background:#171c29; color:#eef1f8; font:13px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif; user-select:text; }
-    .pt-note:focus-visible, .pt-field:focus-visible { outline:2px solid #a5b4fc; outline-offset:1px; }
-    .pt-note-actions, .pt-editor-actions, .pt-option-top { display:flex; gap:7px; align-items:center; margin-top:8px; }
-    .pt-note-status, .pt-option-status { flex:1; min-width:0; overflow:hidden; color:#aab3c8; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
-    .pt-note-status[data-error="true"], .pt-option-status[data-error="true"] { color:#fca5a5; }
-    .pt-option-list[aria-disabled="true"] { opacity:.55; pointer-events:none; }
-    .pt-action:disabled { opacity:.45; cursor:not-allowed; }
-    .pt-action { border:1px solid rgba(255,255,255,.12); border-radius:7px; padding:6px 9px; background:rgba(255,255,255,.07); color:#eef1f8; font:inherit; font-size:12px; cursor:pointer; }
-    .pt-action:hover { background:rgba(255,255,255,.15); }
-    .pt-action.primary { border-color:#6366f1; background:#5558d9; color:#fff; }
-    .pt-option-top { justify-content:space-between; margin:0 0 8px; }
-    .pt-option-list { display:flex; flex-direction:column; gap:6px; max-height:min(260px,calc(100vh - 290px)); overflow:auto; }
-    .pt-option-row { display:flex; align-items:center; gap:7px; padding:8px; border:1px solid rgba(255,255,255,.08); border-radius:9px; background:rgba(255,255,255,.04); }
-    .pt-option-meta { flex:1; min-width:0; }
-    .pt-option-title { display:block; overflow:hidden; color:#eef1f8; font-size:12px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
-    .pt-option-preview { display:block; overflow:hidden; color:#aab3c8; font-size:10.5px; text-overflow:ellipsis; white-space:nowrap; }
-    .pt-option-ops { display:flex; gap:3px; }
-    .pt-option-ops .pt-action { padding:5px 6px; font-size:11px; }
-    .pt-editor { margin-top:9px; padding:9px; border:1px solid rgba(255,255,255,.1); border-radius:9px; background:#171c29; }
-    .pt-editor label { display:block; margin:5px 0 4px; color:#c5cee0; font-size:11px; font-weight:600; }
-    .pt-field { width:100%; border:1px solid rgba(255,255,255,.15); border-radius:7px; padding:8px; background:#101521; color:#eef1f8; font:12px/1.4 -apple-system,"Segoe UI",Roboto,Arial,sans-serif; user-select:text; }
-    .pt-field.prompt { min-height:105px; resize:vertical; }
-    .pt-fab { position:fixed; right:16px; bottom:16px; z-index:2147483647; width:48px; height:48px; border:0; border-radius:50%; background:#5558d9; color:#fff; font-size:22px; cursor:pointer; box-shadow:0 5px 18px rgba(0,0,0,.3); }
-    .pt-toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:2147483647; background:#111827; color:#fff; font:13px -apple-system,"Segoe UI",Roboto,Arial,sans-serif; padding:9px 14px; border-radius:999px; box-shadow:0 5px 18px rgba(0,0,0,.3); max-width:calc(100vw - 32px); }
-    @media (prefers-reduced-motion: reduce) { .pt-panel, .pt-fab, .pt-toast { scroll-behavior:auto; } }
+    .pt-list, .pt-option-list { min-height:0; flex:1 1 auto; display:flex; flex-direction:column; gap:6px; overflow-y:auto; overflow-x:hidden; padding-right:2px; overscroll-behavior:contain; }
+    .pt-list::-webkit-scrollbar, .pt-option-list::-webkit-scrollbar, .pt-note::-webkit-scrollbar, .pt-field::-webkit-scrollbar { width:5px; }
+    .pt-list::-webkit-scrollbar-thumb, .pt-option-list::-webkit-scrollbar-thumb, .pt-note::-webkit-scrollbar-thumb, .pt-field::-webkit-scrollbar-thumb { border-radius:999px; background:#27272a; }
+    .pt-list::-webkit-scrollbar-thumb:hover, .pt-option-list::-webkit-scrollbar-thumb:hover, .pt-note::-webkit-scrollbar-thumb:hover, .pt-field::-webkit-scrollbar-thumb:hover { background:#3f3f46; }
+    .pt-item { width:100%; min-height:48px; display:flex; align-items:flex-start; gap:10px; padding:9px 10px; border:1px solid rgba(39,39,42,.9); border-radius:9px; background:rgba(24,24,28,.85); color:#f4f4f5; text-align:left; cursor:pointer; font:inherit; transition:border-color .15s,background .15s; }
+    .pt-item:hover { border-color:#3f3f46; background:#202026; }
+    .pt-num { width:21px; height:21px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; margin-top:1px; border:1px solid rgba(63,63,70,.8); border-radius:5px; background:#09090b; color:#a1a1aa; font:500 10.5px/1 "JetBrains Mono",ui-monospace,monospace; }
+    .pt-item-text { min-width:0; flex:1; display:flex; flex-direction:column; gap:2px; }
+    .pt-item-title { overflow:hidden; color:#f4f4f5; font-size:12.5px; font-weight:500; line-height:1.35; text-overflow:ellipsis; white-space:nowrap; }
+    .pt-item-preview { overflow:hidden; color:#a1a1aa; font-size:11.5px; line-height:1.35; text-overflow:ellipsis; white-space:nowrap; }
+    .pt-helper { min-height:22px; flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:3px; color:#71717a; font-size:10.5px; }
+    .pt-kbd { flex:0 0 auto; padding:2px 6px; border:1px solid #27272a; border-radius:5px; background:#09090b; color:#a1a1aa; font:10px/1.3 "JetBrains Mono",ui-monospace,monospace; }
+    .pt-empty { margin:auto; padding:22px 8px; color:#71717a; font-size:12px; text-align:center; }
+    .pt-note-top { min-height:24px; flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:8px; color:#a1a1aa; font-size:11px; }
+    .pt-domain { max-width:130px; overflow:hidden; padding:2px 6px; border:1px solid rgba(39,39,42,.9); border-radius:5px; background:#09090b; color:#71717a; font:10px/1.3 "JetBrains Mono",ui-monospace,monospace; text-overflow:ellipsis; white-space:nowrap; }
+    .pt-note { width:100%; min-height:0; flex:1 1 auto; resize:none; overflow:auto; padding:10px 11px; border:1px solid #27272a; border-radius:8px; outline:none; background:#09090b; color:#e4e4e7; font:12.5px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif; user-select:text; transition:border-color .15s,box-shadow .15s; }
+    .pt-note::placeholder, .pt-field::placeholder { color:#52525b; }
+    .pt-note:focus, .pt-field:focus { border-color:#52525b; box-shadow:0 0 0 1px rgba(82,82,91,.35); }
+    .pt-note-actions, .pt-editor-actions { min-height:28px; flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:7px; }
+    .pt-status { min-width:0; flex:1 1 auto; overflow:hidden; color:#71717a; font-size:10.5px; text-overflow:ellipsis; white-space:nowrap; }
+    .pt-status[data-error="true"], .pt-option-count[data-error="true"] { color:#fca5a5; }
+    .pt-action { min-height:27px; display:inline-flex; align-items:center; justify-content:center; gap:5px; padding:0 9px; border:1px solid #27272a; border-radius:6px; background:#09090b; color:#d4d4d8; cursor:pointer; font:500 11.5px/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif; transition:background .15s,color .15s; }
+    .pt-action:hover { background:#202026; color:#fff; }
+    .pt-action.primary { border-color:#e4e4e7; background:#e4e4e7; color:#09090b; }
+    .pt-action.primary:hover { background:#fff; }
+    .pt-action:disabled { opacity:.3; cursor:not-allowed; }
+    .pt-options-head { min-height:28px; flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .pt-option-count { color:#a1a1aa; font-size:12px; }
+    .pt-option-row { min-height:44px; display:flex; align-items:center; gap:8px; padding:7px 8px; border:1px solid rgba(39,39,42,.9); border-radius:8px; background:rgba(24,24,28,.85); }
+    .pt-option-meta { min-width:0; flex:1 1 auto; }
+    .pt-option-title { display:block; overflow:hidden; color:#f4f4f5; font-size:12px; font-weight:500; text-overflow:ellipsis; white-space:nowrap; }
+    .pt-option-preview { display:block; overflow:hidden; margin-top:2px; color:#71717a; font-size:10.5px; text-overflow:ellipsis; white-space:nowrap; }
+    .pt-option-ops { flex:0 0 auto; display:flex; align-items:center; gap:2px; }
+    .pt-option-ops .pt-action { width:24px; min-height:24px; padding:0; border-color:transparent; background:transparent; color:#a1a1aa; }
+    .pt-option-ops .pt-action.edit { width:auto; padding:0 7px; border-color:#27272a; background:#09090b; color:#d4d4d8; }
+    .pt-option-ops .pt-action.delete { color:#71717a; }
+    .pt-option-ops .pt-action.delete:hover { background:rgba(127,29,29,.25); color:#f87171; }
+    .pt-option-list[aria-disabled="true"] { opacity:.5; pointer-events:none; }
+    .pt-editor-head { min-height:25px; flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .pt-editor-heading { color:#e4e4e7; font-size:12.5px; font-weight:500; }
+    .pt-editor-cancel { padding:3px 5px; border:0; background:transparent; color:#a1a1aa; cursor:pointer; font:11.5px/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif; }
+    .pt-editor-cancel:hover { color:#e4e4e7; }
+    .pt-editor-fields { min-height:0; flex:1 1 auto; display:flex; flex-direction:column; gap:8px; }
+    .pt-field { width:100%; min-height:32px; flex:0 0 auto; padding:7px 9px; border:1px solid #27272a; border-radius:7px; outline:none; background:#09090b; color:#f4f4f5; font:12px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif; user-select:text; }
+    .pt-field.prompt { min-height:0; flex:1 1 auto; resize:none; overflow:auto; }
+    .pt-editor-actions { justify-content:flex-end; }
+    .pt-tabs { flex:0 0 auto; padding:7px 8px; border-top:1px solid rgba(39,39,42,.9); background:#111114; }
+    .pt-tab-nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; padding:4px; border:1px solid rgba(39,39,42,.9); border-radius:8px; background:#09090b; }
+    .pt-tab { height:32px; display:flex; align-items:center; justify-content:center; gap:6px; padding:0 5px; border:0; border-radius:6px; background:transparent; color:#a1a1aa; cursor:pointer; font:500 11.5px/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif; transition:background .15s,color .15s; }
+    .pt-tab:hover { color:#e4e4e7; }
+    .pt-tab[aria-selected="true"] { background:rgba(39,39,42,.9); color:#f4f4f5; box-shadow:0 1px 2px rgba(0,0,0,.35); }
+    .pt-tab svg { width:14px; height:14px; flex:0 0 auto; }
+    .pt-fab { position:fixed; right:24px; bottom:24px; z-index:2147483647; height:36px; padding:0 14px; border:1px solid #3f3f46; border-radius:8px; background:#18181c; color:#e4e4e7; box-shadow:0 12px 30px rgba(0,0,0,.6); cursor:pointer; font:500 12px Inter,system-ui,-apple-system,"Segoe UI",sans-serif; }
+    .pt-fab:hover { background:#27272a; }
+    .pt-toast { position:absolute; left:50%; bottom:58px; z-index:2; max-width:calc(100% - 24px); overflow:hidden; transform:translateX(-50%); padding:6px 10px; border-radius:6px; background:#e4e4e7; color:#09090b; box-shadow:0 8px 20px rgba(0,0,0,.35); font:500 11.5px/1.3 Inter,system-ui,-apple-system,"Segoe UI",sans-serif; text-overflow:ellipsis; white-space:nowrap; }
+    @media (max-height:380px) { .pt-panel { min-height:220px; } .pt-body { height:calc(100vh - 110px); } .pt-note { min-height:60px; } }
+    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; transition-duration:.01ms !important; } }
   `;
   shadow.appendChild(style);
 
@@ -95,59 +122,93 @@
   panel.className = 'pt-panel';
   panel.setAttribute('aria-label', 'Template Prompt');
   panel.innerHTML = `
-    <div class="pt-header">
-      <button class="pt-drag" id="ptDrag" type="button" aria-label="Pegangan untuk menggeser panel" title="Geser panel">✊</button>
-      <span class="pt-title">Template Prompt</span>
-      <div class="pt-actions">
-        <button class="pt-btn" id="ptMin" type="button" aria-label="Minimalkan panel">−</button>
-        <button class="pt-btn" id="ptClose" type="button" aria-label="Tutup panel">×</button>
+    <header class="pt-header">
+      <div class="pt-brand">
+        <button class="pt-drag" id="ptDrag" type="button" aria-label="Pegangan tangan untuk menggeser panel" title="Geser panel">✊</button>
+        <span class="pt-logo" aria-hidden="true">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="currentColor"><path d="M3 4.5 8.2 9 3 13.5l1.3 1.4L11.2 9 4.3 3.1 3 4.5Zm8 8.5h6v1.8h-6V13Z"/></svg>
+        </span>
+        <span class="pt-title">Template Prompt</span>
       </div>
-    </div>
-    <div class="pt-body">
+      <div class="pt-actions">
+        <button class="pt-btn" id="ptMin" type="button" title="Kecilkan" aria-label="Kecilkan panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+        <button class="pt-btn" id="ptClose" type="button" title="Tutup" aria-label="Tutup panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+    </header>
+
+    <main class="pt-body">
       <section class="pt-view" id="ptViewPrompt" data-view="prompt" aria-label="Daftar prompt">
         <div class="pt-list" role="list"></div>
-        <p class="pt-hint">Klik prompt untuk memasukkannya. Shortcut Alt+1 sampai Alt+9.</p>
+        <div class="pt-helper">
+          <span>Klik prompt untuk memasukkan.</span>
+          <kbd class="pt-kbd">Alt+1–9</kbd>
+        </div>
       </section>
+
       <section class="pt-view" id="ptViewNote" data-view="note" aria-label="Catatan" hidden>
-        <label class="pt-hint" for="ptNote">Catatan pribadi untuk situs ini · tersimpan otomatis lokal</label>
-        <textarea class="pt-note" id="ptNote" maxlength="20000" placeholder="Tulis catatan di sini..."></textarea>
+        <div class="pt-note-top">
+          <span>Catatan lokal untuk situs ini</span>
+          <span class="pt-domain" id="ptNoteDomain"></span>
+        </div>
+        <textarea class="pt-note" id="ptNote" maxlength="20000" aria-label="Catatan untuk situs ini" placeholder="Tulis catatan di sini..."></textarea>
         <div class="pt-note-actions">
-          <span class="pt-note-status" id="ptNoteStatus" role="status" aria-live="polite">Memuat catatan…</span>
+          <span class="pt-status" id="ptNoteStatus" role="status" aria-live="polite">Tersimpan otomatis lokal.</span>
           <button class="pt-action" id="ptNoteClear" type="button">Hapus</button>
           <button class="pt-action primary" id="ptNoteSave" type="button">Simpan</button>
         </div>
       </section>
+
       <section class="pt-view" id="ptViewOptions" data-view="options" aria-label="Pengaturan template" hidden>
-        <div class="pt-option-top">
-          <span class="pt-note-status" id="ptOptionStatus" role="status" aria-live="polite">Kelola template prompt</span>
-          <button class="pt-action primary" id="ptAddTemplate" type="button">+ Tambah</button>
+        <div class="pt-options-head">
+          <span class="pt-option-count" id="ptOptionStatus" role="status" aria-live="polite">Template tersedia</span>
+          <button class="pt-action primary" id="ptAddTemplate" type="button" aria-label="Tambah template">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Tambah
+          </button>
         </div>
         <div class="pt-option-list" role="list"></div>
-        <div class="pt-editor" hidden>
-          <label for="ptTemplateTitle">Judul template</label>
-          <input class="pt-field" id="ptTemplateTitle" type="text" maxlength="120" placeholder="Judul">
-          <label for="ptTemplatePrompt">Isi prompt</label>
-          <textarea class="pt-field prompt" id="ptTemplatePrompt" maxlength="20000" placeholder="Tulis prompt..."></textarea>
-          <div class="pt-editor-actions">
-            <button class="pt-action primary" id="ptTemplateSave" type="button">Simpan</button>
-            <button class="pt-action" id="ptTemplateCancel" type="button">Batal</button>
-          </div>
+        <div class="pt-helper">
+          <span>Maksimal 50 template.</span>
+          <span class="pt-kbd">Alt+1–9</span>
         </div>
-        <p class="pt-hint">Maksimal 50 template. Shortcut Alt+1 sampai Alt+9.</p>
       </section>
-    </div>
-    <div class="pt-tabs" role="tablist" aria-label="Bagian panel">
-      <button class="pt-tab" id="ptTabPrompt" type="button" role="tab" aria-selected="true" aria-controls="ptViewPrompt" tabindex="0" data-tab="prompt">Prompt</button>
-      <button class="pt-tab" id="ptTabNote" type="button" role="tab" aria-selected="false" aria-controls="ptViewNote" tabindex="-1" data-tab="note">Note</button>
-      <button class="pt-tab" id="ptTabOptions" type="button" role="tab" aria-selected="false" aria-controls="ptViewOptions" tabindex="-1" data-tab="options">Options</button>
-    </div>`;
+
+      <section class="pt-view pt-editor" id="ptViewEditor" data-view="editor" aria-label="Editor template" hidden>
+        <div class="pt-editor-head">
+          <span class="pt-editor-heading" id="ptEditorHeading">Tambah Template</span>
+          <button class="pt-editor-cancel" id="ptTemplateCancel" type="button">Batal</button>
+        </div>
+        <div class="pt-editor-fields">
+          <input class="pt-field" id="ptTemplateTitle" type="text" maxlength="120" placeholder="Judul template">
+          <textarea class="pt-field prompt" id="ptTemplatePrompt" maxlength="20000" placeholder="Isi prompt..."></textarea>
+        </div>
+        <div class="pt-editor-actions">
+          <span class="pt-status" id="ptEditorStatus" role="status" aria-live="polite"></span>
+          <button class="pt-action primary" id="ptTemplateSave" type="button">Simpan Template</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="pt-tabs">
+      <nav class="pt-tab-nav" role="tablist" aria-label="Navigasi tab">
+        <button class="pt-tab" id="ptTabPrompt" type="button" role="tab" aria-selected="true" aria-controls="ptViewPrompt" tabindex="0" data-tab="prompt">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Prompt</span>
+        </button>
+        <button class="pt-tab" id="ptTabNote" type="button" role="tab" aria-selected="false" aria-controls="ptViewNote" tabindex="-1" data-tab="note">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg><span>Note</span>
+        </button>
+        <button class="pt-tab" id="ptTabOptions" type="button" role="tab" aria-selected="false" aria-controls="ptViewOptions" tabindex="-1" data-tab="options">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Options</span>
+        </button>
+      </nav>
+    </footer>`;
   shadow.appendChild(panel);
 
   const fab = document.createElement('button');
   fab.className = 'pt-fab';
   fab.type = 'button';
-  fab.textContent = 'P';
-  fab.setAttribute('aria-label', 'Tampilkan Template Prompt');
+  fab.textContent = 'Buka Panel';
+  fab.setAttribute('aria-label', 'Buka kembali Template Prompt');
   fab.hidden = true;
   shadow.appendChild(fab);
 
@@ -161,11 +222,15 @@
   const optionListEl = panel.querySelector('.pt-option-list');
   const dragHandle = panel.querySelector('#ptDrag');
   const noteEl = panel.querySelector('#ptNote');
+  const noteDomainEl = panel.querySelector('#ptNoteDomain');
   const noteStatusEl = panel.querySelector('#ptNoteStatus');
   const optionStatusEl = panel.querySelector('#ptOptionStatus');
-  const editorEl = panel.querySelector('.pt-editor');
+  const editorEl = panel.querySelector('#ptViewEditor');
+  const editorHeadingEl = panel.querySelector('#ptEditorHeading');
+  const editorStatusEl = panel.querySelector('#ptEditorStatus');
   const templateTitleEl = panel.querySelector('#ptTemplateTitle');
   const templatePromptEl = panel.querySelector('#ptTemplatePrompt');
+  noteDomainEl.textContent = location.hostname;
 
   function setOptionListDisabled(disabled) {
     optionListEl.setAttribute('aria-disabled', String(disabled));
@@ -254,7 +319,7 @@
       for (const [action, label, accessibleLabel] of operations) {
         const button = document.createElement('button');
         button.type = 'button';
-        button.className = 'pt-action';
+        button.className = 'pt-action ' + (action === 'edit' ? 'edit' : action === 'delete' ? 'delete' : 'move');
         button.dataset.action = action;
         button.dataset.id = template.id;
         button.textContent = label;
@@ -447,7 +512,24 @@
     if (template) insertPrompt(template.prompt);
   }
 
+  function showView(name) {
+    activeView = name;
+    for (const view of panel.querySelectorAll('.pt-view')) view.hidden = view.dataset.view !== name;
+  }
+
+  function hasUnsavedEditorChanges() {
+    const title = templateTitleEl.value.trim();
+    const prompt = templatePromptEl.value.trim();
+    if (!editingTemplateId) return Boolean(title || prompt);
+    const original = templates.find((item) => item.id === editingTemplateId);
+    return !original || title !== original.title || prompt !== original.prompt;
+  }
+
   function setActiveTab(name, focusTab = false) {
+    if (activeView === 'editor') {
+      if (hasUnsavedEditorChanges() && !window.confirm('Buang perubahan template yang belum disimpan?')) return;
+      closeTemplateEditor(false);
+    }
     activeTab = name;
     for (const tab of panel.querySelectorAll('.pt-tab')) {
       const selected = tab.dataset.tab === name;
@@ -455,7 +537,7 @@
       tab.tabIndex = selected ? 0 : -1;
       if (selected && focusTab) tab.focus();
     }
-    for (const view of panel.querySelectorAll('.pt-view')) view.hidden = view.dataset.view !== name;
+    showView(name);
   }
 
   function onTabClick(event) {
@@ -476,20 +558,26 @@
   function setOptionStatus(message, isError = false) {
     optionStatusEl.textContent = message;
     optionStatusEl.dataset.error = String(isError);
+    if (!editorEl.hidden) {
+      editorStatusEl.textContent = message;
+      editorStatusEl.dataset.error = String(isError);
+    }
   }
 
   function openTemplateEditor(template = null) {
     editingTemplateId = template?.id ?? null;
     templateTitleEl.value = template?.title ?? '';
     templatePromptEl.value = template?.prompt ?? '';
+    editorHeadingEl.textContent = editingTemplateId ? 'Edit Template' : 'Tambah Template';
     editorEl.hidden = false;
     setOptionListDisabled(true);
     panel.querySelector('#ptAddTemplate').hidden = true;
     setOptionStatus(editingTemplateId ? 'Edit template' : 'Template baru');
+    showView('editor');
     templateTitleEl.focus();
   }
 
-  function closeTemplateEditor() {
+  function closeTemplateEditor(returnToOptions = true) {
     editorEl.hidden = true;
     setOptionListDisabled(false);
     panel.querySelector('#ptAddTemplate').hidden = false;
@@ -497,6 +585,8 @@
     templateTitleEl.value = '';
     templatePromptEl.value = '';
     setOptionStatus(templates.length + ' template tersedia.');
+    if (returnToOptions) setActiveTab('options');
+    else showView(activeTab);
   }
 
   async function persistTemplates(next, message) {
