@@ -68,9 +68,20 @@ test('panel tunggal menyediakan Prompt, Note, Options, dan pegangan drag', () =>
   assert.match(content, /ptAddTemplate/);
   assert.match(content, /button\.dataset\.action = action/);
   assert.match(content, /persistTemplates\(templates\.filter/);
-  assert.match(content, /Pegangan tangan untuk menggeser panel/);
+  assert.match(content, /Pegangan untuk menggeser panel/);
   assert.match(content, /dragHandle\.setPointerCapture/);
   assert.match(content, /removeEventListener\('pointerdown', onPointerDown/);
+});
+
+test('struktur panel menjaga semantik tab dan kontrol template yang dapat diakses', () => {
+  assert.match(content, /role="tabpanel" tabindex="0" aria-labelledby="ptTabPrompt"/);
+  assert.match(content, /role="tabpanel" tabindex="0" aria-labelledby="ptTabNote"/);
+  assert.match(content, /role="tabpanel" tabindex="0" aria-labelledby="ptTabOptions"/);
+  assert.match(content, /row\.setAttribute\('role', 'listitem'\)[\s\S]*?row\.appendChild\(button\)/);
+  assert.match(content, /aria-label="Judul template"/);
+  assert.match(content, /aria-label="Isi prompt template"/);
+  assert.match(content, /function createActionIcon\(action\)/);
+  assert.match(content, /\*,\*::before,\*::after \{ box-sizing:border-box; \}/);
 });
 
 test('content script tetap aman jika Chrome storage API tidak tersedia', () => {

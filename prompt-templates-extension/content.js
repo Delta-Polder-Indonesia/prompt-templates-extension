@@ -40,13 +40,14 @@
   const style = document.createElement('style');
   style.textContent = `
     :host { all:initial; color-scheme:dark; }
+    *,*::before,*::after { box-sizing:border-box; }
     .pt-panel { position:fixed; right:16px; bottom:16px; display:flex; flex-direction:column; width:356px; max-width:calc(100vw - 32px); height:min(452px,calc(100vh - 32px)); min-height:280px; z-index:2147483647; overflow:hidden; border:1px solid rgba(63,63,70,.9); border-radius:12px; background:#111114; color:#f4f4f5; box-shadow:0 20px 50px rgba(0,0,0,.75); font:13px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif; user-select:none; }
-    .pt-header { height:44px; min-height:44px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 12px; border-bottom:1px solid rgba(39,39,42,.9); background:#111114; }
+    .pt-header { height:44px; min-height:44px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 14px; border-bottom:1px solid rgba(39,39,42,.9); background:#111114; }
     .pt-brand { display:flex; align-items:center; gap:8px; min-width:0; }
-    .pt-drag { width:22px; height:26px; flex:0 0 auto; padding:0; border:0; border-radius:5px; background:transparent; color:#a1a1aa; cursor:grab; touch-action:none; font:15px/1 "Segoe UI Emoji","Apple Color Emoji",sans-serif; }
-    .pt-drag:hover { color:#fafafa; background:#202026; }
+    .pt-drag { width:24px; height:24px; display:flex; align-items:center; justify-content:center; flex:0 0 auto; padding:0; border:1px solid rgba(63,63,70,.8); border-radius:6px; background:#202026; color:#e4e4e7; cursor:grab; touch-action:none; }
+    .pt-drag:hover { border-color:#52525b; background:#27272a; color:#fff; }
     .pt-drag:active { cursor:grabbing; }
-    .pt-logo { width:24px; height:24px; display:flex; align-items:center; justify-content:center; flex:0 0 auto; border:1px solid rgba(63,63,70,.8); border-radius:6px; background:#202026; color:#e4e4e7; }
+    .pt-drag svg { width:20px; height:20px; }
     .pt-title { overflow:hidden; color:#f4f4f5; font-size:13px; font-weight:600; letter-spacing:-.02em; text-overflow:ellipsis; white-space:nowrap; }
     .pt-actions { display:flex; align-items:center; gap:4px; }
     .pt-btn { width:28px; height:28px; display:flex; align-items:center; justify-content:center; padding:0; border:0; border-radius:6px; background:transparent; color:#a1a1aa; cursor:pointer; transition:background .15s,color .15s; }
@@ -62,13 +63,14 @@
     .pt-list::-webkit-scrollbar, .pt-option-list::-webkit-scrollbar, .pt-note::-webkit-scrollbar, .pt-field::-webkit-scrollbar { width:5px; }
     .pt-list::-webkit-scrollbar-thumb, .pt-option-list::-webkit-scrollbar-thumb, .pt-note::-webkit-scrollbar-thumb, .pt-field::-webkit-scrollbar-thumb { border-radius:999px; background:#27272a; }
     .pt-list::-webkit-scrollbar-thumb:hover, .pt-option-list::-webkit-scrollbar-thumb:hover, .pt-note::-webkit-scrollbar-thumb:hover, .pt-field::-webkit-scrollbar-thumb:hover { background:#3f3f46; }
-    .pt-item { width:100%; min-height:48px; display:flex; align-items:flex-start; gap:10px; padding:9px 10px; border:1px solid rgba(39,39,42,.9); border-radius:9px; background:rgba(24,24,28,.85); color:#f4f4f5; text-align:left; cursor:pointer; font:inherit; transition:border-color .15s,background .15s; }
+    .pt-prompt-row { width:100%; flex:0 0 auto; }
+    .pt-item { width:100%; min-height:48px; display:flex; align-items:flex-start; gap:10px; padding:10px; border:1px solid rgba(39,39,42,.9); border-radius:8px; background:rgba(24,24,28,.85); color:#f4f4f5; text-align:left; cursor:pointer; font:inherit; transition:border-color .15s,background .15s; }
     .pt-item:hover { border-color:#3f3f46; background:#202026; }
     .pt-num { width:21px; height:21px; flex:0 0 auto; display:flex; align-items:center; justify-content:center; margin-top:1px; border:1px solid rgba(63,63,70,.8); border-radius:5px; background:#09090b; color:#a1a1aa; font:500 10.5px/1 "JetBrains Mono",ui-monospace,monospace; }
     .pt-item-text { min-width:0; flex:1; display:flex; flex-direction:column; gap:2px; }
     .pt-item-title { overflow:hidden; color:#f4f4f5; font-size:12.5px; font-weight:500; line-height:1.35; text-overflow:ellipsis; white-space:nowrap; }
     .pt-item-preview { overflow:hidden; color:#a1a1aa; font-size:11.5px; line-height:1.35; text-overflow:ellipsis; white-space:nowrap; }
-    .pt-helper { min-height:22px; flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:3px; color:#71717a; font-size:10.5px; }
+    .pt-helper { min-height:22px; flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:4px; color:#71717a; font-size:11px; }
     .pt-kbd { flex:0 0 auto; padding:2px 6px; border:1px solid #27272a; border-radius:5px; background:#09090b; color:#a1a1aa; font:10px/1.3 "JetBrains Mono",ui-monospace,monospace; }
     .pt-empty { margin:auto; padding:22px 8px; color:#71717a; font-size:12px; text-align:center; }
     .pt-note-top { min-height:24px; flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:8px; color:#a1a1aa; font-size:11px; }
@@ -77,22 +79,26 @@
     .pt-note::placeholder, .pt-field::placeholder { color:#52525b; }
     .pt-note:focus, .pt-field:focus { border-color:#52525b; box-shadow:0 0 0 1px rgba(82,82,91,.35); }
     .pt-note-actions, .pt-editor-actions { min-height:28px; flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:7px; }
-    .pt-status { min-width:0; flex:1 1 auto; overflow:hidden; color:#71717a; font-size:10.5px; text-overflow:ellipsis; white-space:nowrap; }
+    .pt-status { min-width:0; flex:1 1 auto; overflow:hidden; color:#71717a; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
     .pt-status[data-error="true"], .pt-option-count[data-error="true"] { color:#fca5a5; }
-    .pt-action { min-height:27px; display:inline-flex; align-items:center; justify-content:center; gap:5px; padding:0 9px; border:1px solid #27272a; border-radius:6px; background:#09090b; color:#d4d4d8; cursor:pointer; font:500 11.5px/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif; transition:background .15s,color .15s; }
+    .pt-action { min-height:28px; display:inline-flex; align-items:center; justify-content:center; gap:5px; padding:0 10px; border:1px solid #27272a; border-radius:6px; background:#09090b; color:#d4d4d8; cursor:pointer; font:500 12px/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif; transition:background .15s,color .15s; }
     .pt-action:hover { background:#202026; color:#fff; }
     .pt-action.primary { border-color:#e4e4e7; background:#e4e4e7; color:#09090b; }
     .pt-action.primary:hover { background:#fff; }
     .pt-action:disabled { opacity:.3; cursor:not-allowed; }
+    .pt-note-actions #ptNoteSave, .pt-editor-actions .pt-action { padding-inline:12px; }
     .pt-options-head { min-height:28px; flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:8px; }
     .pt-option-count { color:#a1a1aa; font-size:12px; }
-    .pt-option-row { min-height:44px; display:flex; align-items:center; gap:8px; padding:7px 8px; border:1px solid rgba(39,39,42,.9); border-radius:8px; background:rgba(24,24,28,.85); }
+    .pt-option-row { min-height:44px; display:flex; align-items:center; gap:8px; padding:8px; border:1px solid rgba(39,39,42,.9); border-radius:8px; background:rgba(24,24,28,.85); }
     .pt-option-meta { min-width:0; flex:1 1 auto; }
-    .pt-option-title { display:block; overflow:hidden; color:#f4f4f5; font-size:12px; font-weight:500; text-overflow:ellipsis; white-space:nowrap; }
-    .pt-option-preview { display:block; overflow:hidden; margin-top:2px; color:#71717a; font-size:10.5px; text-overflow:ellipsis; white-space:nowrap; }
+    .pt-option-title { min-width:0; display:flex; align-items:center; gap:4px; overflow:hidden; color:#f4f4f5; font-size:12.5px; font-weight:500; line-height:1.35; white-space:nowrap; }
+    .pt-option-index { flex:0 0 auto; color:#71717a; font:500 11px/1.35 "JetBrains Mono",ui-monospace,monospace; }
+    .pt-option-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .pt-option-preview { display:block; overflow:hidden; margin-top:2px; color:#71717a; font-size:11px; line-height:1.35; text-overflow:ellipsis; white-space:nowrap; }
     .pt-option-ops { flex:0 0 auto; display:flex; align-items:center; gap:2px; }
     .pt-option-ops .pt-action { width:24px; min-height:24px; padding:0; border-color:transparent; background:transparent; color:#a1a1aa; }
     .pt-option-ops .pt-action.edit { width:auto; padding:0 7px; border-color:#27272a; background:#09090b; color:#d4d4d8; }
+    .pt-option-ops .pt-action svg { width:14px; height:14px; flex:0 0 auto; }
     .pt-option-ops .pt-action.delete { color:#71717a; }
     .pt-option-ops .pt-action.delete:hover { background:rgba(127,29,29,.25); color:#f87171; }
     .pt-option-list[aria-disabled="true"] { opacity:.5; pointer-events:none; }
@@ -101,12 +107,12 @@
     .pt-editor-cancel { padding:3px 5px; border:0; background:transparent; color:#a1a1aa; cursor:pointer; font:11.5px/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif; }
     .pt-editor-cancel:hover { color:#e4e4e7; }
     .pt-editor-fields { min-height:0; flex:1 1 auto; display:flex; flex-direction:column; gap:8px; }
-    .pt-field { width:100%; min-height:32px; flex:0 0 auto; padding:7px 9px; border:1px solid #27272a; border-radius:7px; outline:none; background:#09090b; color:#f4f4f5; font:12px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif; user-select:text; }
-    .pt-field.prompt { min-height:0; flex:1 1 auto; resize:none; overflow:auto; }
+    .pt-field { width:100%; min-height:32px; flex:0 0 auto; padding:7px 10px; border:1px solid #27272a; border-radius:8px; outline:none; background:#09090b; color:#f4f4f5; font:12.5px/1.4 Inter,system-ui,-apple-system,"Segoe UI",sans-serif; user-select:text; }
+    .pt-field.prompt { min-height:0; flex:1 1 auto; resize:none; overflow:auto; padding:8px 10px; }
     .pt-editor-actions { justify-content:flex-end; }
-    .pt-tabs { flex:0 0 auto; padding:7px 8px; border-top:1px solid rgba(39,39,42,.9); background:#111114; }
+    .pt-tabs { flex:0 0 auto; padding:8px; border-top:1px solid rgba(39,39,42,.9); background:#111114; }
     .pt-tab-nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; padding:4px; border:1px solid rgba(39,39,42,.9); border-radius:8px; background:#09090b; }
-    .pt-tab { height:32px; display:flex; align-items:center; justify-content:center; gap:6px; padding:0 5px; border:0; border-radius:6px; background:transparent; color:#a1a1aa; cursor:pointer; font:500 11.5px/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif; transition:background .15s,color .15s; }
+    .pt-tab { height:32px; display:flex; align-items:center; justify-content:center; gap:6px; padding:0 5px; border:0; border-radius:6px; background:transparent; color:#a1a1aa; cursor:pointer; font:500 12px/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif; transition:background .15s,color .15s; }
     .pt-tab:hover { color:#e4e4e7; }
     .pt-tab[aria-selected="true"] { background:rgba(39,39,42,.9); color:#f4f4f5; box-shadow:0 1px 2px rgba(0,0,0,.35); }
     .pt-tab svg { width:14px; height:14px; flex:0 0 auto; }
@@ -124,10 +130,9 @@
   panel.innerHTML = `
     <header class="pt-header">
       <div class="pt-brand">
-        <button class="pt-drag" id="ptDrag" type="button" aria-label="Pegangan tangan untuk menggeser panel" title="Geser panel">✊</button>
-        <span class="pt-logo" aria-hidden="true">
-          <svg viewBox="0 0 20 20" width="17" height="17" fill="currentColor"><path d="M3 4.5 8.2 9 3 13.5l1.3 1.4L11.2 9 4.3 3.1 3 4.5Zm8 8.5h6v1.8h-6V13Z"/></svg>
-        </span>
+        <button class="pt-drag" id="ptDrag" type="button" aria-label="Pegangan untuk menggeser panel" title="Geser panel">
+          <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.23,18q-0.5,0-0.96-0.19T7.46,17.27L3.33,13.15L3.98,12.5q0.29-0.29 0.67-0.39t0.77,0.01L7,12.52V5.75Q7,5.43 7.21,5.22T7.75,5T8.28,5.22T8.5,5.75v8.73L6.19,13.9L8.5,16.21q0.15,0.15 0.34,0.22T9.23,16.5H12.5q0.82,0 1.41-0.59T14.5,14.5V10.75q0-0.32 0.21-0.53T15.25,10t0.54,0.22T16,10.75V14.5q0,1.46-1.02,2.48T12.5,18H9.23ZM9.5,12V8.75q0-0.32 0.21-0.53T10.25,8t0.54,0.22T11,8.75V12H9.5ZM12,12V9.76q0-0.32 0.21-0.54T12.75,9t0.54,0.22T13.5,9.75V12H12Zm-0.79,2.13ZM18,6H14V5h2.35q-1.1-1.5-2.79-2.25T10,2T6.44,2.75T3.65,5H6V6H2V2H3V4.21Q4.25,2.58 6.1,1.79T10,1t3.9,0.79T17,4.21V2h1V6Z"/></svg>
+        </button>
         <span class="pt-title">Template Prompt</span>
       </div>
       <div class="pt-actions">
@@ -137,7 +142,7 @@
     </header>
 
     <main class="pt-body">
-      <section class="pt-view" id="ptViewPrompt" data-view="prompt" aria-label="Daftar prompt">
+      <section class="pt-view" id="ptViewPrompt" data-view="prompt" role="tabpanel" tabindex="0" aria-labelledby="ptTabPrompt">
         <div class="pt-list" role="list"></div>
         <div class="pt-helper">
           <span>Klik prompt untuk memasukkan.</span>
@@ -145,7 +150,7 @@
         </div>
       </section>
 
-      <section class="pt-view" id="ptViewNote" data-view="note" aria-label="Catatan" hidden>
+      <section class="pt-view" id="ptViewNote" data-view="note" role="tabpanel" tabindex="0" aria-labelledby="ptTabNote" hidden>
         <div class="pt-note-top">
           <span>Catatan lokal untuk situs ini</span>
           <span class="pt-domain" id="ptNoteDomain"></span>
@@ -158,7 +163,7 @@
         </div>
       </section>
 
-      <section class="pt-view" id="ptViewOptions" data-view="options" aria-label="Pengaturan template" hidden>
+      <section class="pt-view" id="ptViewOptions" data-view="options" role="tabpanel" tabindex="0" aria-labelledby="ptTabOptions" hidden>
         <div class="pt-options-head">
           <span class="pt-option-count" id="ptOptionStatus" role="status" aria-live="polite">Template tersedia</span>
           <button class="pt-action primary" id="ptAddTemplate" type="button" aria-label="Tambah template">
@@ -169,7 +174,7 @@
         <div class="pt-option-list" role="list"></div>
         <div class="pt-helper">
           <span>Maksimal 50 template.</span>
-          <span class="pt-kbd">Alt+1–9</span>
+          <span class="pt-kbd">Alt+1 s/d Alt+9</span>
         </div>
       </section>
 
@@ -179,8 +184,8 @@
           <button class="pt-editor-cancel" id="ptTemplateCancel" type="button">Batal</button>
         </div>
         <div class="pt-editor-fields">
-          <input class="pt-field" id="ptTemplateTitle" type="text" maxlength="120" placeholder="Judul template">
-          <textarea class="pt-field prompt" id="ptTemplatePrompt" maxlength="20000" placeholder="Isi prompt..."></textarea>
+          <input class="pt-field" id="ptTemplateTitle" type="text" maxlength="120" aria-label="Judul template" placeholder="Judul template (mis. Review &amp; Audit)">
+          <textarea class="pt-field prompt" id="ptTemplatePrompt" maxlength="20000" aria-label="Isi prompt template" placeholder="Isi prompt..."></textarea>
         </div>
         <div class="pt-editor-actions">
           <span class="pt-status" id="ptEditorStatus" role="status" aria-live="polite"></span>
@@ -266,10 +271,12 @@
   function renderPromptList() {
     listEl.replaceChildren();
     templates.forEach((template, index) => {
+      const row = document.createElement('div');
+      row.className = 'pt-prompt-row';
+      row.setAttribute('role', 'listitem');
       const button = document.createElement('button');
       button.className = 'pt-item';
       button.type = 'button';
-      button.setAttribute('role', 'listitem');
       button.dataset.index = String(index);
       const number = document.createElement('span');
       number.className = 'pt-num';
@@ -285,7 +292,8 @@
       textWrap.append(title, preview);
       button.append(number, textWrap);
       button.setAttribute('aria-label', 'Masukkan template ' + (index + 1) + ': ' + template.title);
-      listEl.appendChild(button);
+      row.appendChild(button);
+      listEl.appendChild(row);
     });
     if (!templates.length) {
       const empty = document.createElement('p');
@@ -293,6 +301,28 @@
       empty.textContent = 'Belum ada prompt. Buka tab Options untuk menambahkan.';
       listEl.appendChild(empty);
     }
+  }
+
+  function createActionIcon(action) {
+    const paths = action === 'up'
+      ? ['M18 15 12 9 6 15']
+      : action === 'down'
+        ? ['m6 9 6 6 6-6']
+        : ['M3 6h18', 'M8 6V4h8v2', 'm19 6-1 14H6L5 6', 'M10 11v6', 'M14 11v6'];
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const pathData of paths) {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', pathData);
+      svg.appendChild(path);
+    }
+    return svg;
   }
 
   function renderOptions() {
@@ -305,7 +335,13 @@
       meta.className = 'pt-option-meta';
       const title = document.createElement('span');
       title.className = 'pt-option-title';
-      title.textContent = (index + 1) + '. ' + template.title;
+      const number = document.createElement('span');
+      number.className = 'pt-option-index';
+      number.textContent = (index + 1) + '.';
+      const name = document.createElement('span');
+      name.className = 'pt-option-name';
+      name.textContent = template.title;
+      title.append(number, name);
       const preview = document.createElement('span');
       preview.className = 'pt-option-preview';
       preview.textContent = template.prompt;
@@ -313,17 +349,18 @@
       const actions = document.createElement('div');
       actions.className = 'pt-option-ops';
       const operations = [
-        ['up', '↑', 'Naikkan'], ['down', '↓', 'Turunkan'],
-        ['edit', 'Edit', 'Edit'], ['delete', '×', 'Hapus']
+        ['up', 'Naikkan'], ['down', 'Turunkan'], ['edit', 'Edit'], ['delete', 'Hapus']
       ];
-      for (const [action, label, accessibleLabel] of operations) {
+      for (const [action, accessibleLabel] of operations) {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'pt-action ' + (action === 'edit' ? 'edit' : action === 'delete' ? 'delete' : 'move');
         button.dataset.action = action;
         button.dataset.id = template.id;
-        button.textContent = label;
         button.setAttribute('aria-label', accessibleLabel + ' template ' + template.title);
+        button.title = accessibleLabel;
+        if (action === 'edit') button.textContent = 'Edit';
+        else button.appendChild(createActionIcon(action));
         if ((action === 'up' && index === 0) || (action === 'down' && index === templates.length - 1)) button.dataset.edgeDisabled = 'true';
         actions.appendChild(button);
       }
