@@ -43,6 +43,8 @@ test('injeksi dapat digunakan di domain web baru dengan izin spesifik situs', ()
   assert.match(popup, /chrome\.permissions\.request\(\{ origins: \[originPattern\] \}\)/);
   assert.match(popup, /chrome\.scripting\.registerContentScripts/);
   assert.match(popup, /persistAcrossSessions: true/);
+  assert.match(popup, /world: 'ISOLATED'/);
+  assert.match(popup, /files: \['content\.js'\], world: 'ISOLATED'/);
   assert.doesNotMatch(popup, /ALLOWED_INJECTION_HOSTS/);
   assert.equal(manifest.host_permissions, undefined);
   assert.equal(manifest.content_scripts, undefined);
@@ -69,6 +71,12 @@ test('panel tunggal menyediakan Prompt, Note, Options, dan pegangan drag', () =>
   assert.match(content, /Pegangan untuk menggeser panel/);
   assert.match(content, /dragHandle\.setPointerCapture/);
   assert.match(content, /removeEventListener\('pointerdown', onPointerDown/);
+});
+
+test('content script tetap aman jika Chrome storage API tidak tersedia', () => {
+  assert.match(content, /globalThis\.chrome\?\.storage/);
+  assert.match(content, /if \(storageChangeEvents\?\.addListener\)/);
+  assert.match(content, /if \(!extensionLocalStorage\?\.get\)/);
 });
 
 test('identitas verifier tidak menyimpan alamat email pribadi', async () => {
