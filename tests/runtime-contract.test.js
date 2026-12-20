@@ -62,16 +62,16 @@ test('deteksi input composer mencakup editor HTML generik', () => {
 
 test('panel tunggal stabil, scrollable, dan memuat seluruh alat pengelolaan', () => {
   for (const tab of ['prompt', 'note', 'options']) assert.match(content, new RegExp('data-tab="' + tab + '"'));
-  assert.match(content, /NOTE_STORAGE_KEY = 'pt_note:' \\+ location\\.origin/);
+  assert.match(content, /NOTE_STORAGE_KEY = 'pt_note:' \+ location\.origin/);
   assert.match(content, /ptAddTemplate/);
   assert.match(content, /ptExportTemplates/);
   assert.match(content, /ptImportTemplates/);
   assert.match(content, /ptResetTemplates/);
-  assert.match(content, /file\\.size > 1024 \\* 1024/);
+  assert.match(content, /file\.size > 1024 \* 1024/);
   assert.match(content, /overflow-y:auto/);
-  assert.match(content, /height:min\\(600px/);
-  assert.match(content, /dragHandle\\.setPointerCapture/);
-  assert.match(content, /removeEventListener\\('pointerdown', onPointerDown/);
+  assert.match(content, /height:min\(600px/);
+  assert.match(content, /dragHandle\.setPointerCapture/);
+  assert.match(content, /removeEventListener\('pointerdown', onPointerDown/);
 });
 
 test('content script tetap aman jika Chrome storage API tidak tersedia', () => {
