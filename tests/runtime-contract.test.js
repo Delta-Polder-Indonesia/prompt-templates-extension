@@ -68,7 +68,7 @@ test('panel tunggal menyediakan Prompt, Note, Options, dan pegangan drag', () =>
   assert.match(content, /ptAddTemplate/);
   assert.match(content, /button\.dataset\.action = action/);
   assert.match(content, /persistTemplates\(templates\.filter/);
-  assert.match(content, /Pegangan untuk menggeser panel/);
+  assert.match(content, /Pegangan tangan untuk menggeser panel/);
   assert.match(content, /dragHandle\.setPointerCapture/);
   assert.match(content, /removeEventListener\('pointerdown', onPointerDown/);
 });
